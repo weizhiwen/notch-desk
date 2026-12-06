@@ -4,7 +4,7 @@
 
 ## 下载使用
 
-从 [Releases](https://github.com/weizhiwen/notch-desk/releases) 下载 `NotchDesk-*.zip`，解压后把 `NotchDesk.app` 拖进「应用程序」。
+从 [Releases](https://github.com/weizhiwen/notch-desk/releases) 下载 `NotchDesk-*.dmg`，双击挂载后把 `NotchDesk.app` 拖进 Applications（也提供 `NotchDesk-*.zip`，解压即用）。
 
 应用没做 Apple 公证，首次打开会被 Gatekeeper 拦下。两种放行方式任选：
 
@@ -31,8 +31,10 @@ Key 存在 `~/Library/Application Support/NotchDesk/api-key`，权限 0600。
 ## 构建
 
 ```bash
-./build.sh          # 产物在 .build/NotchDesk.app
+./build.sh          # 只在本地构建，产物在 .build/NotchDesk.app
 open .build/NotchDesk.app
+
+./package.sh        # 出 release 资产：dist/ 下同时生成 zip 和 dmg
 ```
 
 首次运行后，把 `NotchDesk.app` 拖进「应用程序」或加进登录项即可常驻。
