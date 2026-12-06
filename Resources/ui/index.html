@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NotchDesk</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-pane="translate">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.4a2.2 2.2 0 0 1 2.2-2.2h6.4a2.2 2.2 0 0 1 2.2 2.2v3.2a2.2 2.2 0 0 1-2.2 2.2H7.6L4.4 13v-2.2h.4a2.2 2.2 0 0 1-2.2-2.2z"/><path d="M6.2 8.8 7.9 4.6l1.7 4.2M6.9 7.5h2"/></svg>
+      <span>翻译</span>
+    </button>
+    <button class="tab" data-pane="json">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.3 2.7c-1.5 0-2 .8-2 2v1.4c0 1-.5 1.5-1.4 1.9.9.4 1.4.9 1.4 1.9v1.4c0 1.2.5 2 2 2"/><path d="M9.7 2.7c1.5 0 2 .8 2 2v1.4c0 1 .5 1.5 1.4 1.9-.9.4-1.4.9-1.4 1.9v1.4c0 1.2-.5 2-2 2"/></svg>
+      <span>JSON</span>
+    </button>
+    <button class="tab" data-pane="password">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.1" cy="10.9" r="2.7"/><path d="M7.1 8.9l5.6-5.6M10.3 4.7l1.5 1.5M12.1 2.9l1.5 1.5"/></svg>
+      <span>密码</span>
+    </button>
+    <button class="tab" data-pane="calc">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="2.6" width="10.8" height="10.8" rx="2.4"/><path d="M5.3 6.1h5.4M5.3 9h1.3M9.4 9h1.3M5.3 11.4h1.3M9.4 11.4h1.3"/></svg>
+      <span>计算</span>
+    </button>
+  </nav>
+
+  <div class="panes">
+    <!-- 翻译 -->
+    <section class="pane active" id="pane-translate">
+      <div class="bar">
+        <button class="btn primary" id="tr-go">翻译</button>
+        <span class="hint" id="tr-dir"></span>
+        <span class="spacer"></span>
+        <button class="icon-btn" id="tr-gear" title="翻译设置">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.6h4.2M9.6 4.6h3.9M2.5 11.4h3.9M9.3 11.4h4.2"/><circle cx="8.1" cy="4.6" r="1.6"/><circle cx="7.8" cy="11.4" r="1.6"/></svg>
+        </button>
+      </div>
+
+      <div class="settings" id="tr-settings" hidden>
+        <input class="field" id="tr-base" placeholder="Base URL，如 https://api.deepseek.com/v1" spellcheck="false">
+        <input class="field" id="tr-model" placeholder="模型，如 deepseek-chat" spellcheck="false">
+        <div class="row">
+          <input class="field" id="tr-key" type="text" placeholder="API Key（存本机，仅本账号可读）" spellcheck="false">
+          <button class="btn" id="tr-save">保存</button>
+          <span class="hint" id="tr-keystate"></span>
+        </div>
+      </div>
+
+      <textarea id="tr-in" placeholder="粘贴原文，⌘↵ 翻译" spellcheck="false"></textarea>
+      <div class="out-wrap">
+        <div class="out" id="tr-out"><span class="ghost">译文会出现在这里</span></div>
+        <button class="copy-fab" id="tr-copy" hidden>复制</button>
+      </div>
+    </section>
+
+    <!-- JSON -->
+    <section class="pane" id="pane-json">
+      <div class="bar">
+        <button class="btn" id="js-copy">复制</button>
+        <button class="btn" id="js-sort">键排序</button>
+        <span class="spacer"></span>
+        <span class="hint" id="js-err"></span>
+        <button class="icon-btn" id="js-clear" title="清空">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.6h10M6.4 4.6V2.9h3.2v1.7M4.6 4.6l.6 8.3h5.6l.6-8.3"/></svg>
+        </button>
+      </div>
+      <textarea class="grow mono" id="js-in" placeholder="粘贴 JSON；之后双击键或值就地改" spellcheck="false"></textarea>
+      <div class="out grow json-view" id="js-out" hidden></div>
+    </section>
+
+    <!-- 密码 -->
+    <section class="pane" id="pane-password">
+      <div class="out" id="pw-out"></div>
+      <div class="bar">
+        <button class="btn primary" id="pw-gen">重新生成</button>
+        <button class="btn" id="pw-copy">复制</button>
+        <span class="spacer"></span>
+        <span class="hint" id="pw-lenv">20</span>
+      </div>
+      <div class="bar">
+        <input type="range" id="pw-len" min="6" max="64" value="20">
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="pw-lower" checked>小写 a-z</label>
+        <label><input type="checkbox" id="pw-upper" checked>大写 A-Z</label>
+        <label><input type="checkbox" id="pw-digits" checked>数字 0-9</label>
+        <label><input type="checkbox" id="pw-symbols">符号 !@#$</label>
+        <label><input type="checkbox" id="pw-noamb" checked>排除易混 0O1lI</label>
+      </div>
+    </section>
+
+    <!-- 计算器 -->
+    <section class="pane" id="pane-calc">
+      <input class="calc-input" id="calc-in" placeholder="1 + 2 * 3" spellcheck="false" autocomplete="off">
+      <div class="calc-out" id="calc-out"></div>
+      <div class="calc-hist grow" id="calc-hist"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+# NotchDesk
+
+常驻 MacBook 刘海的个人工作台，替代 uTools 的四个高频功能：翻译、JSON 格式化、随机密码、计算器。
+
+## 下载使用
+
+从 [Releases](https://github.com/weizhiwen/notch-desk/releases) 下载 `NotchDesk-*.zip`，解压后把 `NotchDesk.app` 拖进「应用程序」。
+
+应用没做 Apple 公证，首次打开会被 Gatekeeper 拦下。两种放行方式任选：
+
+- 右键点 `NotchDesk.app` → 打开 → 再点「打开」；
+- 或在终端执行 `xattr -dr com.apple.quarantine /Applications/NotchDesk.app`。
+
+翻译功能需要自备 OpenAI 兼容接口的 API Key，在应用内设置里填（存本地文件，权限 0600）。
+
+## 状态
+
+四个功能页已能渲染：翻译（需填 API Key）、JSON、随机密码、计算器。
+翻译走 OpenAI 兼容接口。
+
+## 外观
+
+- 面板用 `NSVisualEffectView`（`.hudWindow` + `.vibrantDark`）做壁纸材质，上面盖一层 82% 黑纱保证文字对比度。
+- 刘海那一条保持纯黑，和物理刘海无缝；下方才透。
+- 强调色读系统 `NSColor.controlAccentColor`，改系统设置里的颜色面板会跟着变。
+- 界面 13px，翻译正文/译文 16px。
+
+Key 存在 `~/Library/Application Support/NotchDesk/api-key`，权限 0600。
+不用 Keychain 是因为 ad-hoc 签名每次重建都会变，Keychain 会因此反复弹授权框。
+
+## 构建
+
+```bash
+./build.sh          # 产物在 .build/NotchDesk.app
+open .build/NotchDesk.app
+```
+
+首次运行后，把 `NotchDesk.app` 拖进「应用程序」或加进登录项即可常驻。
+
+## 交互
+
+| 操作 | 效果 |
+|---|---|
+| `⌥Space` | 展开 / 收起 |
+| `Esc` | 收起 |
+| `⌘1`–`⌘4` | 切到翻译 / JSON / 密码 / 计算 |
+| `⌘↵` | 翻译（翻译页）、格式化（JSON 页） |
+| `↵` | 计算并复制结果（计算页） |
+| 点击其他 app | 收起 |
+| 菜单栏 `◔` | 备用入口 |
+
+## 结构
+
+```
+Sources/NotchDesk/
+├── main.swift            NSApplication 启动
+├── AppDelegate.swift     面板、热键、生命周期
+├── NotchPanel.swift      贴在刘海上的无边框 NSPanel
+├── NotchGeometry.swift   刘海尺寸与两种 rect
+├── NotchPath.swift       漏斗形遮罩路径
+├── HotKey.swift          Carbon 全局热键（无需辅助功能权限）
+├── WebBridge.swift       JS ↔ Swift 消息通道 + API Key 存储
+└── Translator.swift      SSE 流式翻译请求
+
+Resources/ui/             界面（纯 HTML/CSS/JS）
+├── index.html
+├── app.css
+└── app.js                JSON / 密码 / 计算器全在前端，无网络
+```
+
+CLT 装的 Swift 不带 SwiftUI 宏插件，所以界面走 WKWebView 而不是 SwiftUI。
+WKWebView 对 `file://` 子资源不可靠，加载时把 css/js 内联进 HTML。
+
+## 已知限制
+
+- 只处理主屏（`NSScreen.main`），多屏后续再加。
+- 收起态鼠标穿透，暂不支持悬停展开。
+- 无开发者签名（ad-hoc），换机器需要重新签名。
