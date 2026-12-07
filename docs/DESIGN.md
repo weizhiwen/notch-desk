@@ -11,6 +11,8 @@
 
 面板固定 600×460（`NotchGeometry.expandedWidth` / `expandedHeight`），顶部另留 `--notch-h`（原生在 `didFinish` 写入，取 `safeAreaInsets.top`）。漏斗遮罩由 `NotchPath.make` 生成，展开 0.3s、收起 0.16s，只动遮罩不动窗口 frame。Web 层不要重复实现这些。
 
+遮罩圆角只有两个参数，都写在 `NotchPath.make` 的默认值里：`bottomRadius 18`、`hornRadius 12`。顶部保持直角——面板顶边就是菜单栏下沿，圆角会在屏幕边缘露出桌面，读成「被裁切」而不是「长出来」。
+
 ## 1. 面板骨架
 
 纵向四段，缺一不可：

@@ -4,7 +4,7 @@ import AppKit
 enum NotchPath {
     /// reveal：只露出顶部这么高，用于展开动画的中间帧（顶部对齐，y 向下压扁）。
     static func make(size: CGSize, notchWidth: CGFloat, notchHeight: CGFloat,
-                     bottomRadius: CGFloat = 22, hornRadius: CGFloat = 10,
+                     bottomRadius: CGFloat = 18, hornRadius: CGFloat = 12,
                      reveal: CGFloat? = nil) -> CGPath {
         let w = size.width, h = size.height
         let nw = min(notchWidth, w), nh = min(notchHeight, h)
