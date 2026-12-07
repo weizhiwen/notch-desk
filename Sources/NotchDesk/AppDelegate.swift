@@ -74,6 +74,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 self.setExpanded(false)
                 return nil
             }
+            if event.keyCode == 15, event.modifierFlags.contains(.command) {   // ⌘R
+                self.loadUI()
+                return nil
+            }
             if event.modifierFlags.contains(.command),
                let n = Int(event.charactersIgnoringModifiers ?? ""), (1...5).contains(n) {
                 let names = ["translate", "json", "password", "calc", "ocr"]
@@ -122,15 +126,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     private func uiDirectory() -> URL {
-        if let res = Bundle.main.resourceURL?.appendingPathComponent("ui"),
-           FileManager.default.fileExists(atPath: res.appendingPathComponent("index.html").path) {
-            return res
-        }
-        return URL(fileURLWithPath: #filePath)
+        let repo = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Sources/NotchDesk
             .deletingLastPathComponent()   // Sources
             .deletingLastPathComponent()   // 项目根
             .appendingPathComponent("Resources/ui")
+
+        // --dev 直接读仓库里的界面，配合 ⌘R 重载，改完不用重新构建
+        if ProcessInfo.processInfo.arguments.contains("--dev"),
+           FileManager.default.fileExists(atPath: repo.appendingPathComponent("index.html").path) {
+            print("[ND] dev ui=\(repo.path)")
+            return repo
+        }
+        if let res = Bundle.main.resourceURL?.appendingPathComponent("ui"),
+           FileManager.default.fileExists(atPath: res.appendingPathComponent("index.html").path) {
+            return res
+        }
+        return repo
     }
 
     /// WKWebView 对 file:// 子资源的读取在裸二进制里不可靠，改成内联后一次加载。

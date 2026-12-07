@@ -9,61 +9,72 @@
 <body>
 <div class="shell">
   <nav class="tabs" id="tabs">
+    <span class="ind" id="ind"></span>
     <button class="tab active" data-pane="translate">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.4a2.2 2.2 0 0 1 2.2-2.2h6.4a2.2 2.2 0 0 1 2.2 2.2v3.2a2.2 2.2 0 0 1-2.2 2.2H7.6L4.4 13v-2.2h.4a2.2 2.2 0 0 1-2.2-2.2z"/><path d="M6.2 8.8 7.9 4.6l1.7 4.2M6.9 7.5h2"/></svg>
-      <span>翻译</span>
+      <span>翻译</span><kbd>⌘1</kbd>
     </button>
     <button class="tab" data-pane="json">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.3 2.7c-1.5 0-2 .8-2 2v1.4c0 1-.5 1.5-1.4 1.9.9.4 1.4.9 1.4 1.9v1.4c0 1.2.5 2 2 2"/><path d="M9.7 2.7c1.5 0 2 .8 2 2v1.4c0 1 .5 1.5 1.4 1.9-.9.4-1.4.9-1.4 1.9v1.4c0 1.2-.5 2-2 2"/></svg>
-      <span>JSON</span>
+      <span>JSON</span><kbd>⌘2</kbd>
     </button>
     <button class="tab" data-pane="password">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.1" cy="10.9" r="2.7"/><path d="M7.1 8.9l5.6-5.6M10.3 4.7l1.5 1.5M12.1 2.9l1.5 1.5"/></svg>
-      <span>密码</span>
+      <span>密码</span><kbd>⌘3</kbd>
     </button>
     <button class="tab" data-pane="calc">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="2.6" width="10.8" height="10.8" rx="2.4"/><path d="M5.3 6.1h5.4M5.3 9h1.3M9.4 9h1.3M5.3 11.4h1.3M9.4 11.4h1.3"/></svg>
-      <span>计算</span>
+      <span>计算</span><kbd>⌘4</kbd>
     </button>
     <button class="tab" data-pane="ocr">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.7 5.7V4.1a1.4 1.4 0 0 1 1.4-1.4h1.6M10.3 2.7h1.6a1.4 1.4 0 0 1 1.4 1.4v1.6M13.3 10.3v1.6a1.4 1.4 0 0 1-1.4 1.4h-1.6M5.7 13.3H4.1a1.4 1.4 0 0 1-1.4-1.4v-1.6"/><path d="M5.4 6.7h5.2M5.4 9.3h3.3"/></svg>
-      <span>文字</span>
+      <span>文字</span><kbd>⌘5</kbd>
     </button>
   </nav>
+  <div class="divider"></div>
 
   <div class="panes">
     <!-- 翻译 -->
     <section class="pane active" id="pane-translate">
       <div class="bar">
-        <button class="btn primary" id="tr-go">翻译</button>
-        <span class="hint" id="tr-dir"></span>
+        <span class="chip" id="tr-dir">英 → 中</span>
         <span class="spacer"></span>
         <button class="icon-btn" id="tr-gear" title="翻译设置">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.6h4.2M9.6 4.6h3.9M2.5 11.4h3.9M9.3 11.4h4.2"/><circle cx="8.1" cy="4.6" r="1.6"/><circle cx="7.8" cy="11.4" r="1.6"/></svg>
         </button>
+        <button class="btn primary" id="tr-go">翻译 <kbd>⌘↵</kbd></button>
       </div>
 
-      <div class="settings" id="tr-settings" hidden>
-        <input class="field" id="tr-base" placeholder="Base URL，如 https://api.deepseek.com/v1" spellcheck="false">
-        <input class="field" id="tr-model" placeholder="模型，如 deepseek-chat" spellcheck="false">
+      <!-- 设置 popover：锚在齿轮下方，不占版面 -->
+      <div class="pop" id="tr-settings" hidden>
+        <label>Base URL</label>
+        <input class="field" id="tr-base" placeholder="https://api.deepseek.com/v1" spellcheck="false">
+        <label>模型</label>
+        <input class="field" id="tr-model" placeholder="deepseek-chat" spellcheck="false">
+        <label>API Key（存本机，仅本账号可读）</label>
         <div class="row">
-          <input class="field" id="tr-key" type="text" placeholder="API Key（存本机，仅本账号可读）" spellcheck="false">
-          <button class="btn" id="tr-save">保存</button>
-          <span class="hint" id="tr-keystate"></span>
+          <div class="pw-field">
+            <input class="field" id="tr-key" type="password" placeholder="sk-…" spellcheck="false">
+            <button class="icon-btn eye" id="tr-eye" title="显示 / 隐藏">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.8"/></svg>
+            </button>
+          </div>
+          <button class="btn primary" id="tr-save">保存</button>
         </div>
+        <span class="hint" id="tr-keystate"></span>
       </div>
 
-      <textarea id="tr-in" placeholder="粘贴原文，⌘↵ 翻译" spellcheck="false"></textarea>
+      <textarea id="tr-in" rows="2" placeholder="粘贴原文，⌘↵ 翻译" spellcheck="false"></textarea>
       <div class="out-wrap">
         <div class="out" id="tr-out"><span class="ghost">译文会出现在这里</span></div>
-        <button class="copy-fab" id="tr-copy" hidden>复制</button>
+        <button class="copy" id="tr-copy" hidden>复制</button>
       </div>
     </section>
 
     <!-- JSON -->
-    <section class="pane" id="pane-json">
+    <section class="pane is-empty" id="pane-json">
       <div class="bar">
-        <button class="btn" id="js-copy">复制</button>
+        <button class="btn primary" id="js-copy">复制</button>
         <button class="btn" id="js-sort">键排序</button>
         <span class="spacer"></span>
         <span class="hint" id="js-err"></span>
@@ -71,22 +82,27 @@
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.6h10M6.4 4.6V2.9h3.2v1.7M4.6 4.6l.6 8.3h5.6l.6-8.3"/></svg>
         </button>
       </div>
-      <textarea class="grow mono" id="js-in" placeholder="粘贴 JSON；之后双击键或值就地改" spellcheck="false"></textarea>
-      <div class="out grow json-view" id="js-out" hidden></div>
+      <div class="grow json-body">
+        <div class="empty json-empty" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.3 2.7c-1.5 0-2 .8-2 2v1.4c0 1-.5 1.5-1.4 1.9.9.4 1.4.9 1.4 1.9v1.4c0 1.2.5 2 2 2"/><path d="M9.7 2.7c1.5 0 2 .8 2 2v1.4c0 1 .5 1.5 1.4 1.9-.9.4-1.4.9-1.4 1.9v1.4c0 1.2-.5 2-2 2"/></svg>
+          <b>粘贴 JSON</b>
+          <span>⌘V 或拖入文件，之后双击键值可编辑</span>
+        </div>
+        <textarea class="json-in" id="js-in" placeholder=" " spellcheck="false"></textarea>
+        <div class="out grow json-view" id="js-out" hidden></div>
+      </div>
     </section>
 
     <!-- 密码 -->
-    <section class="pane" id="pane-password">
-      <div class="out" id="pw-out"></div>
+    <section class="pane center" id="pane-password">
+      <div class="card pw-card" id="pw-out"></div>
       <div class="bar">
-        <button class="btn primary" id="pw-gen">重新生成</button>
-        <button class="btn" id="pw-copy">复制</button>
+        <button class="btn primary" id="pw-copy">复制</button>
+        <button class="btn" id="pw-gen">重新生成</button>
         <span class="spacer"></span>
-        <span class="hint" id="pw-lenv">20</span>
+        <span class="hint">长度 <b id="pw-lenv">20</b></span>
       </div>
-      <div class="bar">
-        <input type="range" id="pw-len" min="6" max="64" value="20">
-      </div>
+      <input type="range" id="pw-len" min="6" max="64" value="20">
       <div class="checks">
         <label><input type="checkbox" id="pw-lower" checked>小写 a-z</label>
         <label><input type="checkbox" id="pw-upper" checked>大写 A-Z</label>
@@ -98,26 +114,39 @@
 
     <!-- 计算器 -->
     <section class="pane" id="pane-calc">
-      <input class="calc-input" id="calc-in" placeholder="1 + 2 * 3" spellcheck="false" autocomplete="off">
+      <input class="calc-in" id="calc-in" placeholder="1 + 2 * 3" spellcheck="false" autocomplete="off">
       <div class="calc-out" id="calc-out"></div>
-      <div class="calc-hist grow" id="calc-hist"></div>
+      <div class="hist grow" id="calc-hist"></div>
     </section>
 
-    <!-- 文字识别 -->
-    <section class="pane" id="pane-ocr">
+    <!-- 文字识别：左图右文，图片滚轮缩放、拖动平移 -->
+    <section class="pane is-empty" id="pane-ocr">
       <div class="bar">
-        <span class="hint" id="ocr-hint">粘贴截图（⌘⇧⌃4）或把图片拖进来</span>
+        <span class="hint" id="ocr-hint">未识别</span>
         <span class="spacer"></span>
-        <button class="btn" id="ocr-copy">复制</button>
+        <button class="btn" id="ocr-wrap" aria-pressed="false" title="自动换行">换行</button>
+        <button class="btn primary" id="ocr-copy">复制</button>
       </div>
-      <div class="grow split">
-        <div class="shot">
-          <img id="ocr-img" alt="" hidden>
-          <span class="ghost" id="ocr-ph">原图</span>
+      <div class="grow ocr-body">
+        <div class="empty ocr-empty" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.7 5.7V4.1a1.4 1.4 0 0 1 1.4-1.4h1.6M10.3 2.7h1.6a1.4 1.4 0 0 1 1.4 1.4v1.6M13.3 10.3v1.6a1.4 1.4 0 0 1-1.4 1.4h-1.6M5.7 13.3H4.1a1.4 1.4 0 0 1-1.4-1.4v-1.6"/><path d="M5.4 6.7h5.2M5.4 9.3h3.3"/></svg>
+          <b>把图片拖进来，或按 ⌘V 粘贴截图</b>
+          <span id="ocr-ph">截图到剪贴板：⌘⇧⌃4</span>
         </div>
-        <textarea id="ocr-out" placeholder="识别结果会出现在这里，可以直接改" spellcheck="false"></textarea>
+        <div class="ocr-img-wrap" id="ocr-img-wrap">
+          <img id="ocr-img" alt="" hidden>
+          <span class="ocr-img-tip">滚轮缩放 · 拖动平移 · 双击复位</span>
+        </div>
+        <textarea id="ocr-out" placeholder=" " spellcheck="false" wrap="off"></textarea>
       </div>
     </section>
+  </div>
+
+  <div class="foot">
+    <span><kbd>⌘1</kbd>–<kbd>⌘5</kbd> 切换</span>
+    <span><kbd>Esc</kbd> 收起</span>
+    <span class="spacer"></span>
+    <span><kbd>⌥Space</kbd> 展开 / 收起</span>
   </div>
   <div class="toast" id="toast"></div>
 </div>

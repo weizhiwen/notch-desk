@@ -38,6 +38,17 @@ open .build/NotchDesk.app
 ./package.sh        # 出 release 资产：dist/ 下同时生成 zip 和 dmg
 ```
 
+## 常用脚本
+
+| 脚本 | 用途 |
+|---|---|
+| `./build.sh` | 只构建，产物 `.build/NotchDesk.app` |
+| `./restart.command` | 构建 + 重启当前实例；双击也能跑，构建失败不会杀掉正在跑的进程 |
+| `./restart.command --dev` | 同上，但界面从仓库 `Resources/ui` 直接读；改完 UI 在面板里按 `⌘R` 重载，不必重新构建 |
+| `./package.sh` | 出 release 资产（zip + dmg）到 `dist/` |
+
+T3 Code 的项目脚本里也放了这三个按钮：重新生成 / 开发模式 / 打 release 包。
+
 首次运行后，把 `NotchDesk.app` 拖进「应用程序」或加进登录项即可常驻。
 
 ## 交互
