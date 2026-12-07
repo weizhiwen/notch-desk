@@ -583,6 +583,7 @@ calcIn.addEventListener('keydown', (e) => {
 
 const ocrOut = $('#ocr-out');
 const ocrPane = $('#pane-ocr');
+const ocrImg = $('#ocr-img');
 
 let ocrT0 = 0;
 
@@ -593,6 +594,9 @@ function ocrFromFile(file) {
     const url = String(reader.result || '');
     const b64 = url.slice(url.indexOf(',') + 1);
     if (!b64) return;
+    ocrImg.src = url;
+    ocrImg.hidden = false;
+    $('#ocr-ph').hidden = true;
     $('#ocr-hint').textContent = '识别中…';
     ocrT0 = performance.now();
     send('ocr', { image: b64 });

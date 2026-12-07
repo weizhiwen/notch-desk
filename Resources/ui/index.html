@@ -110,7 +110,13 @@
         <span class="spacer"></span>
         <button class="btn" id="ocr-copy">复制</button>
       </div>
-      <textarea class="grow" id="ocr-out" placeholder="识别结果会出现在这里，可以直接改" spellcheck="false"></textarea>
+      <div class="grow split">
+        <div class="shot">
+          <img id="ocr-img" alt="" hidden>
+          <span class="ghost" id="ocr-ph">原图</span>
+        </div>
+        <textarea id="ocr-out" placeholder="识别结果会出现在这里，可以直接改" spellcheck="false"></textarea>
+      </div>
     </section>
   </div>
   <div class="toast" id="toast"></div>
