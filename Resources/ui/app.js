@@ -584,6 +584,8 @@ calcIn.addEventListener('keydown', (e) => {
 const ocrOut = $('#ocr-out');
 const ocrPane = $('#pane-ocr');
 
+let ocrT0 = 0;
+
 function ocrFromFile(file) {
   if (!file || !file.type.startsWith('image/')) return flash('这不是图片', true);
   const reader = new FileReader();
@@ -592,6 +594,7 @@ function ocrFromFile(file) {
     const b64 = url.slice(url.indexOf(',') + 1);
     if (!b64) return;
     $('#ocr-hint').textContent = '识别中…';
+    ocrT0 = performance.now();
     send('ocr', { image: b64 });
   };
   reader.readAsDataURL(file);
@@ -652,7 +655,8 @@ window.nd = {
     } else if (ev.e === 'ocr') {
       const text = ev.t || '';
       ocrOut.value = text;
-      $('#ocr-hint').textContent = text ? `识别到 ${text.length} 字` : '没识别到文字';
+      const secs = ocrT0 ? ` · ${((performance.now() - ocrT0) / 1000).toFixed(2)}s` : '';
+      $('#ocr-hint').textContent = (text ? `识别到 ${text.length} 字` : '没识别到文字') + secs;
       if (text) copyText(text);
     } else if (ev.e === 'key') {
       trState.textContent = ev.saved ? 'key 已设置' : 'key 未设置';
