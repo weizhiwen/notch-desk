@@ -1,6 +1,6 @@
 # NotchDesk
 
-常驻 MacBook 刘海的个人工作台，替代 uTools 的四个高频功能：翻译、JSON 格式化、随机密码、计算器。
+常驻 MacBook 刘海的个人工作台，替代 uTools 的高频功能：翻译、JSON 格式化、随机密码、计算器、截图取字。
 
 ## 下载使用
 
@@ -15,7 +15,8 @@
 
 ## 状态
 
-四个功能页已能渲染：翻译（需填 API Key）、JSON、随机密码、计算器。
+五个功能页已能渲染：翻译（需填 API Key）、JSON、随机密码、计算器、文字识别。
+文字识别走系统 Vision，本地运行、不联网、不需要「屏幕录制」等任何授权。
 翻译走 OpenAI 兼容接口。
 
 ## 外观
@@ -45,7 +46,9 @@ open .build/NotchDesk.app
 |---|---|
 | `⌥Space` | 展开 / 收起 |
 | `Esc` | 收起 |
-| `⌘1`–`⌘4` | 切到翻译 / JSON / 密码 / 计算 |
+| `⌘1`–`⌘5` | 切到翻译 / JSON / 密码 / 计算 / 文字 |
+| 粘图片 | 任意页粘贴截图或图片，自动切到「文字」并识别 |
+| 拖图片 | 拖到「文字」页任意位置 |
 | `⌘↵` | 翻译（翻译页）、格式化（JSON 页） |
 | `↵` | 计算并复制结果（计算页） |
 | 点击其他 app | 收起 |
@@ -62,6 +65,7 @@ Sources/NotchDesk/
 ├── NotchPath.swift       漏斗形遮罩路径
 ├── HotKey.swift          Carbon 全局热键（无需辅助功能权限）
 ├── WebBridge.swift       JS ↔ Swift 消息通道 + API Key 存储
+├── OCR.swift             Vision 文字识别（中英，本地）
 └── Translator.swift      SSE 流式翻译请求
 
 Resources/ui/             界面（纯 HTML/CSS/JS）

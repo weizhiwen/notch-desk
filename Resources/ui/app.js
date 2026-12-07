@@ -39,6 +39,7 @@ function focusCurrent() {
     json: '#js-in',
     password: null,
     calc: '#calc-in',
+    ocr: '#ocr-out',
   };
   const sel = map[current];
   if (sel) setTimeout(() => $(sel) && $(sel).focus(), 30);
@@ -580,6 +581,54 @@ calcIn.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); commitCalc(); }
 });
 
+const ocrOut = $('#ocr-out');
+const ocrPane = $('#pane-ocr');
+
+function ocrFromFile(file) {
+  if (!file || !file.type.startsWith('image/')) return flash('这不是图片', true);
+  const reader = new FileReader();
+  reader.onload = () => {
+    const url = String(reader.result || '');
+    const b64 = url.slice(url.indexOf(',') + 1);
+    if (!b64) return;
+    $('#ocr-hint').textContent = '识别中…';
+    send('ocr', { image: b64 });
+  };
+  reader.readAsDataURL(file);
+}
+
+// 面板任何位置粘图片都送去识别；粘文字仍然交给原生输入
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData ? [...e.clipboardData.items] : [];
+  const item = items.find((i) => i.type.startsWith('image/'));
+  if (!item) return;
+  e.preventDefault();
+  if (current !== 'ocr') selectPane('ocr');
+  ocrFromFile(item.getAsFile());
+});
+
+ocrPane.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  ocrPane.classList.add('drop');
+});
+ocrPane.addEventListener('dragleave', () => ocrPane.classList.remove('drop'));
+ocrPane.addEventListener('drop', (e) => {
+  e.preventDefault();
+  ocrPane.classList.remove('drop');
+  const files = e.dataTransfer ? e.dataTransfer.files : null;
+  if (files && files[0]) ocrFromFile(files[0]);
+});
+
+$('#ocr-copy').addEventListener('click', () => {
+  if (ocrOut.value.trim()) copyText(ocrOut.value);
+});
+ocrOut.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    if (ocrOut.value.trim()) copyText(ocrOut.value);
+  }
+});
+
 window.nd = {
   emit(ev) {
     if (ev.e === 'delta') {
@@ -600,6 +649,11 @@ window.nd = {
       span.textContent = ev.m || '请求失败';
       span.style.color = 'var(--warn)';
       trOut.append(span);
+    } else if (ev.e === 'ocr') {
+      const text = ev.t || '';
+      ocrOut.value = text;
+      $('#ocr-hint').textContent = text ? `识别到 ${text.length} 字` : '没识别到文字';
+      if (text) copyText(text);
     } else if (ev.e === 'key') {
       trState.textContent = ev.saved ? 'key 已设置' : 'key 未设置';
       trState.classList.toggle('warn', !ev.saved);

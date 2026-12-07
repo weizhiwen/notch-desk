@@ -78,6 +78,10 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
                     }
                 }
             }
+        case "ocr":
+            let b64 = body["image"] as? String ?? ""
+            guard let data = Data(base64Encoded: b64) else { break }
+            OCR.recognize(data) { [weak self] text in self?.emit(.ocr(text)) }
         case "saveKey":
             SecretStore.save(body["key"] as? String ?? "")
             emit(.key(saved: !((body["key"] as? String) ?? "").isEmpty))
@@ -107,6 +111,7 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case done
         case error(String)
         case key(saved: Bool)
+        case ocr(String)
 
         var json: String? {
             let dict: [String: Any]
@@ -115,6 +120,7 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
             case .done: dict = ["e": "done"]
             case .error(let m): dict = ["e": "error", "m": m]
             case .key(let saved): dict = ["e": "key", "saved": saved]
+            case .ocr(let text): dict = ["e": "ocr", "t": text]
             }
             guard let data = try? JSONSerialization.data(withJSONObject: dict) else { return nil }
             return String(data: data, encoding: .utf8)

@@ -25,6 +25,10 @@
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="2.6" width="10.8" height="10.8" rx="2.4"/><path d="M5.3 6.1h5.4M5.3 9h1.3M9.4 9h1.3M5.3 11.4h1.3M9.4 11.4h1.3"/></svg>
       <span>计算</span>
     </button>
+    <button class="tab" data-pane="ocr">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.7 5.7V4.1a1.4 1.4 0 0 1 1.4-1.4h1.6M10.3 2.7h1.6a1.4 1.4 0 0 1 1.4 1.4v1.6M13.3 10.3v1.6a1.4 1.4 0 0 1-1.4 1.4h-1.6M5.7 13.3H4.1a1.4 1.4 0 0 1-1.4-1.4v-1.6"/><path d="M5.4 6.7h5.2M5.4 9.3h3.3"/></svg>
+      <span>文字</span>
+    </button>
   </nav>
 
   <div class="panes">
@@ -97,6 +101,16 @@
       <input class="calc-input" id="calc-in" placeholder="1 + 2 * 3" spellcheck="false" autocomplete="off">
       <div class="calc-out" id="calc-out"></div>
       <div class="calc-hist grow" id="calc-hist"></div>
+    </section>
+
+    <!-- 文字识别 -->
+    <section class="pane" id="pane-ocr">
+      <div class="bar">
+        <span class="hint" id="ocr-hint">粘贴截图（⌘⇧⌃4）或把图片拖进来</span>
+        <span class="spacer"></span>
+        <button class="btn" id="ocr-copy">复制</button>
+      </div>
+      <textarea class="grow" id="ocr-out" placeholder="识别结果会出现在这里，可以直接改" spellcheck="false"></textarea>
     </section>
   </div>
   <div class="toast" id="toast"></div>

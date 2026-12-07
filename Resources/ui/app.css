@@ -377,3 +377,9 @@ textarea.grow, .pane > textarea.grow { flex: 1 1 auto; height: auto; min-height:
 ::-webkit-scrollbar-track { background: transparent; }
 
 ::selection { background: var(--accent-soft); }
+
+.pane.drop {
+  outline: 1px dashed var(--accent-line);
+  outline-offset: -10px;
+  border-radius: var(--radius);
+}

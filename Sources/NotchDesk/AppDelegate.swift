@@ -75,8 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 return nil
             }
             if event.modifierFlags.contains(.command),
-               let n = Int(event.charactersIgnoringModifiers ?? ""), (1...4).contains(n) {
-                let names = ["translate", "json", "password", "calc"]
+               let n = Int(event.charactersIgnoringModifiers ?? ""), (1...5).contains(n) {
+                let names = ["translate", "json", "password", "calc", "ocr"]
                 self.web.evaluateJavaScript("selectPane('\(names[n - 1])')")
                 return nil
             }
@@ -226,6 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private func setExpanded(_ next: Bool) {
         guard next != expanded else { return }
         expanded = next
+        if next { OCR.warmUp() }
         panel.isExpanded = next
         panel.ignoresMouseEvents = !next
 

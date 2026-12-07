@@ -7,7 +7,7 @@ VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.pli
 ./build.sh >/dev/null
 
 mkdir -p dist
-rm -f dist/NotchDesk-"$VERSION".zip dist/NotchDesk-"$VERSION".dmg
+rm -f dist/NotchDesk-*.zip dist/NotchDesk-*.dmg
 
 ditto -c -k --sequesterRsrc --keepParent .build/NotchDesk.app dist/NotchDesk-"$VERSION".zip
 
