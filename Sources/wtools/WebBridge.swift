@@ -5,25 +5,22 @@ import WebKit
 final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
     private weak var web: WKWebView?
     private let translator = Translator()
-    private let geometry: NotchGeometry
-    var onExpandToggle: (() -> Void)?
+    var onToggle: (() -> Void)?
+    /// 外观切换（system / light / dark），由 AppDelegate 落到窗口
+    var onTheme: ((String) -> Void)?
 
-    init(geometry: NotchGeometry) {
-        self.geometry = geometry
-    }
-
-    func configuration() -> WKWebViewConfiguration {
+    func configuration(dark: Bool) -> WKWebViewConfiguration {
         let cfg = WKWebViewConfiguration()
         let controller = WKUserContentController()
         controller.add(self, name: "nd")
-        controller.addUserScript(WKUserScript(source: Self.accentJS(), injectionTime: .atDocumentEnd,
+        controller.addUserScript(WKUserScript(source: Self.accentJS(dark: dark), injectionTime: .atDocumentEnd,
                                              forMainFrameOnly: true))
         cfg.userContentController = controller
         return cfg
     }
 
-    /// 强调色读系统设置，注入成 CSS 变量；用户改颜色时重新跑一遍同一个脚本。
-    static func accentJS() -> String {
+    /// 强调色读系统设置，注入成 CSS 变量；用户改颜色或改外观时重新跑一遍同一个脚本。
+    static func accentJS(dark: Bool) -> String {
         let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? NSColor.systemBlue
         func comps(_ l: NSColor) -> (Int, Int, Int) {
             (Int((l.redComponent * 255).rounded()),
@@ -31,11 +28,10 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
              Int((l.blueComponent * 255).rounded()))
         }
         let (r, g, b) = comps(c)
-        // 深色底上当文字用，混 45% 白提亮
-        let (lr, lg, lb) = comps(NSColor(srgbRed: min(1, c.redComponent * 0.55 + 0.45),
-                                        green: min(1, c.greenComponent * 0.55 + 0.45),
-                                        blue: min(1, c.blueComponent * 0.55 + 0.45),
-                                        alpha: 1))
+        // 强调色当文字用：深色底混 45% 白提亮，浅色底压到 72% 保证够暗
+        let t: (CGFloat) -> CGFloat = { v in dark ? min(1, v * 0.55 + 0.45) : v * 0.72 }
+        let (lr, lg, lb) = comps(NSColor(srgbRed: t(c.redComponent), green: t(c.greenComponent),
+                                        blue: t(c.blueComponent), alpha: 1))
         return """
         (function(){
           var id = 'nd-accent', s = document.getElementById(id);
@@ -88,7 +84,9 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "keyStatus":
             emit(.key(saved: !SecretStore.load().isEmpty))
         case "collapse":
-            onExpandToggle?()
+            onToggle?()
+        case "setTheme":
+            onTheme?(body["mode"] as? String ?? "system")
         default:
             break
         }
@@ -133,7 +131,7 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
 enum SecretStore {
     private static var url: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("NotchDesk", isDirectory: true)
+            .appendingPathComponent("wtools", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("api-key")
     }

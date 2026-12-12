@@ -7,16 +7,16 @@ VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.pli
 ./build.sh >/dev/null
 
 mkdir -p dist
-rm -f dist/NotchDesk-*.zip dist/NotchDesk-*.dmg
+rm -f dist/wtools-*.zip dist/wtools-*.dmg
 
-ditto -c -k --sequesterRsrc --keepParent .build/NotchDesk.app dist/NotchDesk-"$VERSION".zip
+ditto -c -k --sequesterRsrc --keepParent .build/wtools.app dist/wtools-"$VERSION".zip
 
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
-cp -R .build/NotchDesk.app "$STAGE/"
+cp -R .build/wtools.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -quiet -volname NotchDesk -srcfolder "$STAGE" -ov -format UDZO \
-    dist/NotchDesk-"$VERSION".dmg
+hdiutil create -quiet -volname wtools -srcfolder "$STAGE" -ov -format UDZO \
+    dist/wtools-"$VERSION".dmg
 
 ls -lh dist/
-echo "next: gh release upload v$VERSION dist/NotchDesk-$VERSION.zip dist/NotchDesk-$VERSION.dmg"
+echo "next: gh release upload v$VERSION dist/wtools-$VERSION.zip dist/wtools-$VERSION.dmg"

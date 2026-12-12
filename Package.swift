@@ -2,9 +2,9 @@
 import PackageDescription
 
 let package = Package(
-    name: "NotchDesk",
+    name: "wtools",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "NotchDesk", path: "Sources/NotchDesk")
+        .executableTarget(name: "wtools", path: "Sources/wtools")
     ]
 )

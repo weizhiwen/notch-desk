@@ -75,7 +75,6 @@ function flash(msg, warn = false) {
 const tabs = [...document.querySelectorAll('.tab')];
 const panes = [...document.querySelectorAll('.pane')];
 let current = 'translate';
-let lastTab = 'translate';   // 设置页的返回目标
 
 // 新页子元素每 35ms 错峰入场
 function stagger(els, base = 100, step = 35) {
@@ -96,7 +95,7 @@ function moveInd(animate = true) {
   const t = $('.tab.active');
   const ind = $('#ind');
   if (!ind) return;
-  // 设置页不在 tab 栏里，胶囊隐藏
+  // 设置也在 tab 栏里，胶囊直接滑过去
   ind.style.opacity = t ? '1' : '0';
   if (!t) return;
   const apply = () => {
@@ -120,7 +119,6 @@ function selectPane(name) {
   const prev = document.querySelector('.pane.active');
   const changed = current !== name;
   current = name;
-  if (name !== 'settings') lastTab = name;
   tabs.forEach((t) => t.classList.toggle('active', t.dataset.pane === name));
   if (prev && prev !== next) {
     prev.classList.remove('active');
@@ -148,6 +146,7 @@ function focusCurrent() {
     password: null,
     calc: '#calc-in',
     ocr: '#ocr-out',
+    diff: $('#df-inputs').hidden ? null : '#df-a',
     settings: '#tr-base',
   };
   const sel = map[current];
@@ -155,6 +154,43 @@ function focusCurrent() {
 }
 
 tabs.forEach((t) => t.addEventListener('click', () => selectPane(t.dataset.pane)));
+
+// 侧边栏折叠：⌘\ 或页脚按钮，状态存本地
+const shellEl = $('.shell');
+const sideBtn = $('#side-toggle');
+function setNav(hidden, save = true) {
+  shellEl.classList.toggle('nav-hidden', hidden);
+  sideBtn.title = (hidden ? '显示菜单' : '折叠菜单') + '（⌘\\）';
+  if (save) localStorage.setItem('nav.hidden', hidden ? '1' : '');
+  if (!hidden) requestAnimationFrame(() => moveInd(false));
+}
+sideBtn.addEventListener('click', () => setNav(!shellEl.classList.contains('nav-hidden')));
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey && e.key === '\\') {
+    e.preventDefault();
+    setNav(!shellEl.classList.contains('nav-hidden'));
+  }
+});
+setNav(localStorage.getItem('nav.hidden') === '1', false);
+
+// 外观：system / light / dark。颜色由 prefers-color-scheme 负责，这里只切窗口 appearance
+const themeSeg = $('#theme-seg');
+const THEME_KEY = 'ui.theme';
+function applyTheme(mode, save = true) {
+  const m = ['system', 'light', 'dark'].includes(mode) ? mode : 'system';
+  if (save) localStorage.setItem(THEME_KEY, m);
+  for (const b of themeSeg.querySelectorAll('.seg-btn')) {
+    const on = b.dataset.theme === m;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  send('setTheme', { mode: m });
+}
+themeSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg-btn');
+  if (b) applyTheme(b.dataset.theme);
+});
+applyTheme(localStorage.getItem(THEME_KEY), false);
 
 const trIn = $('#tr-in');
 const trOut = $('#tr-out');
@@ -234,8 +270,6 @@ function growTr() {
 trIn.addEventListener('input', growTr);
 
 // 设置面板锚在齿轮下方，缩放展开、字段错峰
-$('#set-back').addEventListener('click', () => selectPane(lastTab));
-
 // 菜单栏「设置…」进来：整页设置
 window.openSettings = () => selectPane('settings');
 
@@ -954,6 +988,175 @@ for (const t of ['pointerup', 'pointercancel']) {
 }
 ocrStage.addEventListener('dblclick', ocrFit);
 
+// ── 对比：行级 LCS（先裁掉相同的头尾），左删右增配对成行 ──
+const dfA = $('#df-a');
+const dfB = $('#df-b');
+const dfColA = $('#df-col-a');
+const dfColB = $('#df-col-b');
+const DF_MAX = 2000;   // 窗口最小高度 400px，两千行已经读不完
+let dfOps = [];
+
+const dfLines = (t) => (t === '' ? [] : t.replace(/\n$/, '').split('\n'));
+
+function diffOps(a, b) {
+  let pre = 0;
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+  let suf = 0;
+  while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+
+  const A = a.slice(pre, a.length - suf);
+  const B = b.slice(pre, b.length - suf);
+  const n = A.length, m = B.length, w = m + 1;
+  // dp[i][j] = A[i..] 与 B[j..] 的 LCS 长度
+  const dp = new Uint32Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i * w + j] = A[i] === B[j]
+        ? dp[(i + 1) * w + j + 1] + 1
+        : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+    }
+  }
+
+  const ops = [];
+  for (let k = 0; k < pre; k++) ops.push({ t: 'eq', l: a[k], r: b[k] });
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { ops.push({ t: 'eq', l: A[i++], r: B[j++] }); }
+    else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) ops.push({ t: 'del', l: A[i++] });
+    else ops.push({ t: 'ins', r: B[j++] });
+  }
+  while (i < n) ops.push({ t: 'del', l: A[i++] });
+  while (j < m) ops.push({ t: 'ins', r: B[j++] });
+  // 尾巴两侧各自从自己的末尾数，两边长度可能不同
+  for (let k = 0; k < suf; k++) ops.push({ t: 'eq', l: a[a.length - suf + k], r: b[b.length - suf + k] });
+  return ops;
+}
+
+function diffRows(ops) {
+  const rows = [];
+  for (let i = 0; i < ops.length;) {
+    if (ops[i].t === 'eq') { rows.push({ t: 'eq', l: ops[i].l, r: ops[i].r }); i++; continue; }
+    const ds = [], ins = [];
+    while (i < ops.length && ops[i].t !== 'eq') {
+      if (ops[i].t === 'del') ds.push(ops[i].l); else ins.push(ops[i].r);
+      i++;
+    }
+    // 变更块按行号配对，少的一侧留空行，左右行数始终一致
+    for (let k = 0; k < Math.max(ds.length, ins.length); k++) rows.push({ t: 'chg', l: ds[k], r: ins[k] });
+  }
+  return rows;
+}
+
+// 行内只标公共前后缀之外的那一段；不做字符级 LCS，够用且不会把一行打散
+function commonWrap(l, r) {
+  let p = 0;
+  while (p < l.length && p < r.length && l[p] === r[p]) p++;
+  let s = 0;
+  while (s < l.length - p && s < r.length - p && l[l.length - 1 - s] === r[r.length - 1 - s]) s++;
+  return [p, l.length - s, p, r.length - s];
+}
+
+function dfRow(text, cls, from, to) {
+  const d = document.createElement('div');
+  d.className = 'df-row' + (cls ? ' ' + cls : '');
+  if (text === undefined) return d;   // 对面没有对应行，留空行占位
+  if (from === undefined) { d.textContent = text; return d; }
+  d.append(document.createTextNode(text.slice(0, from)));
+  const mark = document.createElement('mark');
+  mark.textContent = text.slice(from, to);
+  d.append(mark, document.createTextNode(text.slice(to)));
+  return d;
+}
+
+function renderDiff(rows) {
+  const fa = document.createDocumentFragment();
+  const fb = document.createDocumentFragment();
+  for (const r of rows) {
+    if (r.t === 'eq') {
+      fa.append(dfRow(r.l, 'eq'));
+      fb.append(dfRow(r.r, 'eq'));
+      continue;
+    }
+    const both = r.l !== undefined && r.r !== undefined;
+    const [la, lb, ra, rb] = both ? commonWrap(r.l, r.r) : [];
+    // 缺行的一侧给空行占位，不带上删/增底色，否则会读成“空行被增删”
+    fa.append(r.l === undefined ? dfRow() : dfRow(r.l, 'del', la, lb));
+    fb.append(r.r === undefined ? dfRow() : dfRow(r.r, 'ins', ra, rb));
+  }
+  dfColA.textContent = '';
+  dfColB.textContent = '';
+  dfColA.append(fa);
+  dfColB.append(fb);
+  let ins = 0, del = 0;
+  for (const o of dfOps) {
+    if (o.t === 'ins') ins++;
+    else if (o.t === 'del') del++;
+  }
+  $('#df-stat').textContent = `+${ins} −${del}`;
+}
+
+function setDiffView(result) {
+  $('#df-inputs').hidden = result;
+  $('#df-view').hidden = !result;
+  $('#df-back').hidden = !result;
+  $('#df-stat').hidden = !result;
+  $('#df-go').hidden = result;
+  $('#df-swap').hidden = result;
+  $('#df-copy').hidden = !result;
+  if (result) {
+    dfColA.scrollTop = 0;
+    dfColB.scrollTop = 0;
+  } else {
+    $('#df-clip').hidden = true;
+    setTimeout(() => dfA.focus(), 30);
+  }
+}
+
+function runDiff() {
+  if (!dfA.value.trim() && !dfB.value.trim()) return flash('先粘贴两段文本', true);
+  let a = dfLines(dfA.value), b = dfLines(dfB.value);
+  const clipped = a.length > DF_MAX || b.length > DF_MAX;
+  if (clipped) { a = a.slice(0, DF_MAX); b = b.slice(0, DF_MAX); }
+  dfOps = diffOps(a, b);
+  renderDiff(diffRows(dfOps));
+  $('#df-clip').hidden = !clipped;
+  setDiffView(true);
+}
+
+// 两栏行高固定，纵向同步滚动；横向各滚各的
+let dfSyncing = false;
+for (const c of [dfColA, dfColB]) {
+  c.addEventListener('scroll', () => {
+    if (dfSyncing) return;
+    dfSyncing = true;
+    (c === dfColA ? dfColB : dfColA).scrollTop = c.scrollTop;
+    requestAnimationFrame(() => { dfSyncing = false; });
+  });
+}
+
+$('#df-go').addEventListener('click', runDiff);
+$('#df-back').addEventListener('click', () => setDiffView(false));
+$('#df-swap').addEventListener('click', () => {
+  const t = dfA.value;
+  dfA.value = dfB.value;
+  dfB.value = t;
+  dfA.focus();
+});
+$('#df-copy').addEventListener('click', (e) => {
+  // 统一 diff 文本：相同行两个空格、删行 -、增行 +
+  const text = dfOps.map((o) => {
+    if (o.t === 'eq') return '  ' + o.l;
+    if (o.t === 'del') return '- ' + o.l;
+    return '+ ' + o.r;
+  }).join('\n');
+  copyText(text, 0, e.currentTarget);
+});
+for (const el of [dfA, dfB]) {
+  el.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runDiff(); }
+  });
+}
+
 window.nd = {
   emit(ev) {
     if (ev.e === 'delta') {
@@ -988,6 +1191,12 @@ window.nd = {
   },
   onExpand(open) {
     if (open) focusCurrent();
+  },
+  // 原生每 2s 推一次本进程常驻内存（字节）
+  mem(bytes) {
+    if (!bytes) return;
+    const mb = Math.round(bytes / 1048576);
+    $('#mem').textContent = mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB';
   },
 };
 

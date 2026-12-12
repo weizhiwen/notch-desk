@@ -1,4 +1,4 @@
-# NotchDesk 设计交互规范
+# wtools 设计交互规范
 
 改 `Resources/ui/` 之前先读这份文档。它是设计稿落地后的唯一口径：规范和代码冲突时以规范为准，并顺手把代码改到一致。
 
@@ -6,21 +6,27 @@
 
 | 层 | 负责 | 不要在这里做 |
 | --- | --- | --- |
-| Web（`Resources/ui/`） | 面板内排版、颜色、控件形态、页内动效、键盘焦点 | 窗口尺寸、漏斗遮罩、展开/收起、材质、强调色、快捷键注册 |
-| 原生（`Sources/NotchDesk/`） | 窗口几何、漏斗遮罩与展开动画、NSVisualEffectView 材质、跟随系统强调色、全局快捷键、桥接 | 面板内的排版和页内动效 |
+| Web（`Resources/ui/`） | 面板内排版、颜色、控件形态、页内动效、键盘焦点 | 窗口尺寸与边框、显示/隐藏、材质、强调色、快捷键注册 |
+| 原生（`Sources/wtools/`） | 窗口几何与显隐、NSVisualEffectView 材质、跟随系统强调色、全局快捷键、桥接 | 面板内的排版和页内动效 |
 
-面板固定 600×460（`NotchGeometry.expandedWidth` / `expandedHeight`），顶部另留 `--notch-h`（原生在 `didFinish` 写入，取 `safeAreaInsets.top`）。漏斗遮罩由 `NotchPath.make` 生成，展开 0.3s、收起 0.16s，只动遮罩不动窗口 frame。Web 层不要重复实现这些。
+窗口是普通可缩放窗口（`MainWindow`）：系统标题栏 + 深色玻璃内容，默认内容区 800×494（宽高比≈黄金比例 1.618），最小 520×400，尺寸和位置由 `NSWindow` 自动保存（`wtoolsMainWindow`）。
 
-遮罩圆角只有两个参数，都写在 `NotchPath.make` 的默认值里：`bottomRadius 18`、`hornRadius 12`。顶部保持直角——面板顶边就是菜单栏下沿，圆角会在屏幕边缘露出桌面，读成「被裁切」而不是「长出来」。
+背景是 `NSVisualEffectView`（hudWindow）+ 一层纱（深色 82% 黑 / 浅色 80% 白）。窗口 `level = .floating`，`LSUIElement` 无 Dock 图标、不参与 ⌘Tab，⌥Space 显示 / 隐藏，失焦自动隐藏，关闭按钮只隐藏（退出走菜单或 ⌘Q）。
 
-## 1. 面板骨架
+外观三选一：跟随系统 / 浅色 / 深色，在设置页切。原生只改窗口 `appearance`（`system` 时为 `nil`）、材质 `vibrantDark` / `vibrantLight` 和纱的颜色；Web 层不接主题参数，颜色靠 `@media (prefers-color-scheme: light)` 自己跟。选择存两处：Web 的 `localStorage['ui.theme']` 管控件选中态，原生 `UserDefaults` 的 `ThemeMode` 管启动第一帧。
 
-纵向四段，缺一不可：
+Web 层只管内容：不要自己画窗口圆角、阴影、标题栏或拖动区。
 
-1. **tab 栏**：5 个 tab，每个是「图标 15px + 文字 12px + kbd 快捷键」。active 的底色由独立胶囊 `#ind` 画，tab 自己不画背景（否则会出现两层底）。
-2. **1px 分隔线**：tab 栏和内容区之间，防止工具栏和 tab 粘成一片。
-3. **内容区** `.panes`：每个 `.pane` 绝对定位叠放，同时只有 `.active` 显示；切换时旧页挂 `.leaving` 占位，避免闪空。
-4. **页脚**：单行快捷键提示（⌘1–⌘5 切换 / Esc 收起 / ⌥Space 展开收起），固定底部。
+## 1. 窗口骨架
+
+左右两栏，缺一不可：
+
+1. **左侧 tab 栏** `.tabs`：宽 128px 固定，竖向排 7 个 tab，每个是「图标 15px + 文字 12px + 右对齐的 kbd 快捷键」。前 6 个是功能页，第 7 个「设置」（`⌘,`）用 `margin-top: auto` 推到底部，和功能页拉开。active 的底色由独立胶囊 `#ind` 画，tab 自己不画背景（否则会出现两层底）。
+2. **1px 竖向分隔线** `.divider`：tab 栏和内容区之间。
+3. **右栏** `.main`：`flex: 1`，内部纵向放内容区和页脚。
+4. **内容区** `.panes`：每个 `.pane` 绝对定位叠放，同时只有 `.active` 显示；切换时旧页挂 `.leaving` 占位，避免闪空。
+5. **页脚**：单行快捷键提示（⌘1–⌘6 切换 / Esc 隐藏 / ⌥Space 显示隐藏），右端常驻内存读数（`#mem`，原生每 2s 推一次本进程常驻内存，数字用等宽字体）。侧边栏排不下额外元素，新东西不加在侧边栏底部。
+6. **侧边栏可折叠**：页脚最左的按钮或 `⌘\` 切换，折叠时 `.shell` 挂 `nav-hidden`，`.tabs` 和 `.divider` 一起 `display: none`，内容区自动撑满。状态存 `localStorage['nav.hidden']`，重新打开保持。
 
 每页第一行是操作栏 `.bar`：左侧状态或次要动作，右侧主按钮。主按钮每页只有一个。
 
@@ -30,13 +36,20 @@
 
 | 令牌 | 值 | 用途 |
 | --- | --- | --- |
+| `--ink` | `255, 255, 255` | 白纱基色，浅色模式下换 `0, 0, 0`。所有半透明层级写 `rgba(var(--ink), α)`，不要写死白 |
 | `--fg` | `#eef0f3` | 主文字 |
 | `--dim` | 68% 白 | 信息性文字。约 6.8:1，高于 AA 4.5:1 |
 | `--faint` | 40% 白 | 只给占位符、kbd、装饰。**禁止用于需要读的信息** |
-| `--line` / `--field` / `--card` | 8% / 5% / 4.5% 白 | 分隔线 / 输入底 / 卡片底 |
-| `--accent` `--accent-text` `--accent-soft` `--accent-line` | 默认蓝 | 强调色，原生 `accentJS()` 会整体覆盖，跟随系统强调色 |
+| `--line` / `--field` / `--card` | 8% / 5% / 4.5% 墨 | 分隔线 / 输入底 / 卡片底 |
+| `--panel` / `--toast-bg` | 深灰 72% / 94% | 浮在内容上的小底：`.copy` 胶囊、toast |
+| `--json-key` `--json-str` `--json-num` `--json-bool` | 蓝绿橙紫 | JSON 语法色，浅色模式另给一组深色符 |
+| `--accent` `--accent-text` `--accent-soft` `--accent-line` | 默认蓝 | 强调色，原生 `accentJS(dark:)` 会整体覆盖，跟随系统强调色；`--accent-text` 深色底提亮、浅色底压暗 |
 | `--warn` | `#ffb86b` | 错误、警告 |
+| `--del-bg` `--del-txt` `--del-hl` | 淡红 / 浅红字 / 深红底 | 对比页删行、删段行内高亮 |
+| `--ins-bg` `--ins-txt` `--ins-hl` | 淡绿 / 浅绿字 / 深绿底 | 对比页增行、增段行内高亮 |
 | `--radius` | 12px | 卡片；按钮/输入用 8px |
+
+**浅色模式**：一整块 `@media (prefers-color-scheme: light)` 只改令牌，不改任何规则。新增颜色先想清楚浅色下是否还读得清，必要时在那块里补一条。
 
 **字号只有六档**，新增文字只能从这六档里选：
 
@@ -55,18 +68,19 @@
 
 ## 3. 组件
 
-- **主按钮** `.btn.primary`：每页唯一，承载该页第一动作。翻译页是「翻译 ⌘↵」，JSON / 密码 / 文字识别页是「复制」。
+- **主按钮** `.btn.primary`：每页唯一，承载该页第一动作。翻译页是「翻译 ⌘↵」，JSON / 密码 / 文字识别页是「复制」，对比页输入态是「对比 ⌘↵」、结果态是「复制」。
 - **次按钮** `.btn`、**图标按钮** `.icon-btn`（命中区不小于 16×16，实际约 26×26）、**小胶囊** `.copy`（只出现在译文卡右上）。
-- **页头 bar**（`.bar`）：返回/主按钮在左、主按钮在右；设置页没有 tab 项。
+- **页头 bar**（`.bar`）：左侧状态或次要动作、右侧主按钮；设置页的 bar 左侧留空，右侧只有「保存」。
 - **toast**：贴底 18px，1.4s 自动消失。会盖住的内容区要给底部留 30px 留白。
 - **空态** `.empty`：图标 + 一句主文案 + 一句操作提示。
+- **分段选择器** `.seg` / `.seg-btn`：横排三选一，选中项 accent 无关、用一层 `--ink` 底加内描边。只用在设置页的外观切换。三级以上选项改用别处已有的控件形态，不要做下拉。
 - **卡片** `.card`、**输入** `.field`、**chip**、**hint**、**kbd** 形态见 `app.css`，不要另起一套。
 
 ## 4. 页面
 
 **翻译**：方向 chip 在左、主按钮在右，不要再出现第二个叫「翻译」的同色 pill。输入框随内容长高（74–150px），不固定高度。译文卡右上常驻「复制」。
 
-**设置**：不进 tab 栏，只能从菜单栏「设置…」进。整页三组字段（Base URL / 模型 / API Key），左「返回」回上一个 tab，右「保存」是唯一主按钮，Key 状态在保存按钮左侧。API Key 用密码框加显隐切换，不回显明文。
+**设置**：tab 栏最下方的一项（`⌘,`），也可从菜单栏「设置…」进入。第一组是「外观」分段选择器（跟随系统 / 深色 / 浅色），选中即生效、不需要按保存；下面三组字段（Base URL / 模型 / API Key），右上「保存」是唯一主按钮，Key 状态在保存按钮左侧。API Key 用密码框加显隐切换，不回显明文。
 
 **JSON**：粘贴或 ⌘↵ 后渲染成树，文本框退化为粘贴入口。折叠箭头命中区 ≥ 16px，整行可点折叠；键名和值双击可编辑。空态是一个投放区。
 
@@ -84,6 +98,8 @@
 
 **文字识别**：空态提示拖入或 ⌘V 粘贴；识别后显示字数。识别结果左图右文常驻对照：左栏固定 42%，整图铺满后可用滚轮缩放（以光标为锚）、拖动平移、双击复位；右栏是识别文本，**默认不换行**（长行横向滚动，保住原文不断行），点「换行」切软折行，开关态用 accent 底色 + 内描边。空态时图片栏和换行按钮隐藏。
 
+**对比**：两个状态，同一页切换，共用左右两栏几何（切态不跳）。输入态左右两个等分输入框（`#df-a` / `#df-b`，占位符「原文 A」「改后 B」），主按钮「对比 ⌘↵」，次按钮「交换」。对比后切到结果态：左右并排两栏，**行高固定 22px、不换行**，同索引行左右永远对齐，长行在各自栏内横向滚动；纵向滚动两栏同步（`scroll` 事件里互相抄 `scrollTop`）。左栏删行淡红底，右栏增行淡绿底，变更块按行号配对，少的一侧留空行；行内只标公共前后缀之外的那一段（`<mark>`），不做字符级 LCS。结果态 bar 变成「返回」+ `+N −M` 统计胶囊 +「复制」（复制统一 diff 文本：相同行两空格、删行 `- `、增行 `+ `）。文本超过 2000 行按 2000 行截断对比，并在 bar 里显示「只对比前 2000 行」。
+
 ## 5. 交互与动效
 
 | 动作 | 时长 / 曲线 |
@@ -91,7 +107,8 @@
 | 按压 | 90ms，缩到 0.95，`--press` |
 | hover、颜色变化 | 130ms ease |
 | 页切换 | 旧页 160ms 上移淡出；新页 200ms 入场；子元素每 35ms 错峰 |
-| tab 指示器 | 280ms `--spring` 滑到新位置；进设置页 160ms 淡出 |
+| tab 指示器 | 280ms `--spring` 滑到新位置（含设置 tab） |
+| 侧边栏折叠 | 无动画，直接 `display: none`，避免内容区重排抖动 |
 | 复制按钮 | 原地变对勾，对勾描线 220ms，1.5s 后还原 |
 | 历史值点击复制 | 行内 scale 1 → 1.12 → 1，220ms `--spring` |
 | 密码生成 | 字符逐位解码 380ms |
@@ -101,11 +118,11 @@
 铁律：
 
 1. 只用 CSS transition 和 Web Animations API，不引第三方库。
-2. 位移不超过 12px，面板只有 460px 高。
+2. 位移不超过 12px，侧边栏宽 128px，内容区实际可用宽度从 391px 起。
 3. 全部动效尊重 `prefers-reduced-motion`：只保留透明度变化。
 4. 复制反馈分三种，**不要同时给两种**：有按钮的复制只做按钮原地反馈（对勾 + 可选状态文案），不弹 toast；无按钮的复制（点计算结果、回车自动复制、OCR 自动复制、⌘↵ 复制）用 toast；历史值点击复制用行内弹一下，不弹 toast。保存、键排序、清空、错误提示一律 toast。
-5. 快捷键必须写在界面上：⌘1–⌘5、⌘↵、Esc、⌥Space。
-6. 展开时自动聚焦当前页主输入；所有可聚焦控件有 `:focus-visible` 轮廓。
+5. 快捷键必须写在界面上：⌘1–⌘6、⌘,、⌘\、⌘↵、Esc、⌥Space。
+6. 窗口显示时自动聚焦当前页主输入；所有可聚焦控件有 `:focus-visible` 轮廓。
 7. 需要复制或编辑的文本才 `user-select: text`，其余 `none`。
 
 ## 6. 原生桥接契约
@@ -116,14 +133,16 @@
 
 - `window.nd.emit({ e: 'delta' | 'done' | 'error' | 'ocr' | 'key', ... })`
 - `window.nd.onExpand(bool)`
-- 全局函数 `selectPane(name)`，name ∈ translate / json / password / calc / ocr / settings
-- 全局函数 `openSettings()`：菜单栏「设置…」调用，打开设置页（`selectPane('settings')`）
-- CSS 变量 `--notch-h`
-- `<style id="nd-accent">`（原生自建，不要在 HTML 里手写）
+- `window.nd.mem(bytes)`：本进程常驻内存字节数，原生 2s 一次，窗口隐藏时不推
+- 全局函数 `selectPane(name)`，name ∈ translate / json / password / calc / ocr / diff / settings
+- 全局函数 `openSettings()`：菜单栏「设置…」调用，打开设置页（`selectPane('settings')`）；tab 栏和 `⌘,` 也走同一个函数
+- `<style id="nd-accent">`（原生自建，不要在 HTML 里手写）。内容由 `WebBridge.accentJS(dark:)` 生成，深色/浅色两套文字色
 
 **Web → 原生**
 
-`window.webkit.messageHandlers.<name>.postMessage({ type, ... })`，`type` ∈ translate / cancel / copy / ocr / saveKey / keyStatus / collapse。
+`window.webkit.messageHandlers.<name>.postMessage({ type, ... })`，`type` ∈ translate / cancel / copy / ocr / saveKey / keyStatus / collapse / setTheme。
+
+`setTheme` 带 `{ mode: 'system' | 'light' | 'dark' }`：原生存 `UserDefaults` 并改窗口 `appearance`，颜色变化由 Web 自己的 `prefers-color-scheme` 接住。启动时 Web 会把 `localStorage['ui.theme']` 再发一次，所以两处状态不会跑偏。
 
 **逐字不可改的两行**（`AppDelegate` 用字符串替换把它们换成内联版本）：
 
@@ -140,7 +159,9 @@
 - [ ] `app.js` 引用的每个 `#id` 在 `index.html` 里都存在
 - [ ] 上面两行 inline 占位标签逐字未变
 - [ ] `node --check Resources/ui/app.js` 通过
-- [ ] 五个页面各截一张图看过：无溢出、无重叠、信息文字对比度达标
+- [ ] 七个页面（含设置）各截一张图看过：无溢出、无重叠、信息文字对比度达标
+- [ ] 浅色和深色两种外观都看过一遍（设置页外观三选一）
+- [ ] 800×494 和最小 520×400 两种尺寸都看过（窗口可缩放，布局不能依赖固定宽度）
 - [ ] 新增文字的字号在六档之内
 - [ ] 新增动效有 `prefers-reduced-motion` 兜底
 - [ ] 没有做任何 git 写操作（用户明确要求时除外）

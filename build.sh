@@ -5,10 +5,10 @@ cd "$(dirname "$0")"
 
 swift build -c release
 
-APP=.build/NotchDesk.app
+APP=.build/wtools.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp .build/release/NotchDesk "$APP/Contents/MacOS/NotchDesk"
+cp .build/release/wtools "$APP/Contents/MacOS/wtools"
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"

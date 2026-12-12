@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NotchDesk</title>
+<title>wtools</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -30,9 +30,18 @@
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.7 5.7V4.1a1.4 1.4 0 0 1 1.4-1.4h1.6M10.3 2.7h1.6a1.4 1.4 0 0 1 1.4 1.4v1.6M13.3 10.3v1.6a1.4 1.4 0 0 1-1.4 1.4h-1.6M5.7 13.3H4.1a1.4 1.4 0 0 1-1.4-1.4v-1.6"/><path d="M5.4 6.7h5.2M5.4 9.3h3.3"/></svg>
       <span>文字</span><kbd>⌘5</kbd>
     </button>
+    <button class="tab" data-pane="diff">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.4" y="3.4" width="4.8" height="9.2" rx="1.2"/><rect x="8.8" y="3.4" width="4.8" height="9.2" rx="1.2"/></svg>
+      <span>对比</span><kbd>⌘6</kbd>
+    </button>
+    <button class="tab tab-set" data-pane="settings">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.8 4.6h10.4M2.8 8h10.4M2.8 11.4h10.4"/><circle cx="6.2" cy="4.6" r="1.5"/><circle cx="9.8" cy="8" r="1.5"/><circle cx="6.2" cy="11.4" r="1.5"/></svg>
+      <span>设置</span><kbd>⌘,</kbd>
+    </button>
   </nav>
   <div class="divider"></div>
 
+  <div class="main">
   <div class="panes">
     <!-- 翻译 -->
     <section class="pane active" id="pane-translate">
@@ -119,15 +128,45 @@
       </div>
     </section>
 
-    <!-- 设置：不进 tab 栏，从菜单栏「设置…」进来 -->
+    <!-- 对比：输入态 A/B 两框；对比后左右并排，行级对齐、长行横向滚 -->
+    <section class="pane" id="pane-diff">
+      <div class="bar">
+        <button class="btn" id="df-back" hidden>返回</button>
+        <span class="chip" id="df-stat" hidden></span>
+        <span class="hint" id="df-clip" hidden>只对比前 2000 行</span>
+        <span class="spacer"></span>
+        <button class="btn" id="df-swap">交换</button>
+        <button class="btn primary" id="df-go">对比 <kbd>⌘↵</kbd></button>
+        <button class="btn primary" id="df-copy" hidden>复制</button>
+      </div>
+      <div class="grow df-body">
+        <div class="df-inputs" id="df-inputs">
+          <textarea class="df-in" id="df-a" placeholder="原文 A" spellcheck="false"></textarea>
+          <textarea class="df-in" id="df-b" placeholder="改后 B" spellcheck="false"></textarea>
+        </div>
+        <div class="df-view" id="df-view" hidden>
+          <div class="df-col" id="df-col-a"></div>
+          <div class="df-col" id="df-col-b"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 设置：tab 栏最下方，大模型（Base URL / 模型 / Key）都在这里 -->
     <section class="pane" id="pane-settings">
       <div class="bar">
-        <button class="btn" id="set-back">返回</button>
         <span class="spacer"></span>
         <span class="hint" id="tr-keystate"></span>
         <button class="btn primary" id="tr-save">保存</button>
       </div>
       <div class="grow settings">
+        <div class="group">
+          <label>外观</label>
+          <div class="seg" id="theme-seg" role="radiogroup" aria-label="外观">
+            <button class="seg-btn" data-theme="system" role="radio" aria-checked="false">跟随系统</button>
+            <button class="seg-btn" data-theme="dark" role="radio" aria-checked="false">深色</button>
+            <button class="seg-btn" data-theme="light" role="radio" aria-checked="false">浅色</button>
+          </div>
+        </div>
         <div class="group">
           <label for="tr-base">Base URL</label>
           <input class="field" id="tr-base" placeholder="https://api.deepseek.com/v1" spellcheck="false">
@@ -150,10 +189,15 @@
   </div>
 
   <div class="foot">
-    <span><kbd>⌘1</kbd>–<kbd>⌘5</kbd> 切换</span>
-    <span><kbd>Esc</kbd> 收起</span>
+    <button class="icon-btn side-btn" id="side-toggle" title="折叠菜单（⌘\）">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1.8"/><path d="M6.6 3.2v9.6"/></svg>
+    </button>
+    <span><kbd>⌘1</kbd>–<kbd>⌘6</kbd> 切换</span>
+    <span><kbd>Esc</kbd> 隐藏</span>
     <span class="spacer"></span>
-    <span><kbd>⌥Space</kbd> 展开 / 收起</span>
+    <span class="wide-only"><kbd>⌥Space</kbd> 显示 / 隐藏</span>
+    <span class="mem">内存 <b id="mem">—</b></span>
+  </div>
   </div>
   <div class="toast" id="toast"></div>
 </div>

@@ -36,6 +36,6 @@ git -c 'url.https://github.com/.insteadOf=git@github.com:' \
     -c 'credential.helper=!gh auth git-credential' push --follow-tags
 ./package.sh
 
-gh release create "$TAG" dist/NotchDesk-"$NEW".zip dist/NotchDesk-"$NEW".dmg \
-  --title "NotchDesk $NEW" --generate-notes
+gh release create "$TAG" dist/wtools-"$NEW".zip dist/wtools-"$NEW".dmg \
+  --title "wtools $NEW" --generate-notes
 echo "==> 发布完成：$(gh release view "$TAG" --json url -q .url)"
