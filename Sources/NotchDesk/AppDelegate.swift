@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         bridge = WebBridge(geometry: geometry)
         bridge.onExpandToggle = { [weak self] in self?.setExpanded(!(self?.expanded ?? false)) }
 
-        web = WKWebView(frame: NSRect(origin: .zero, size: geometry.expandedRect.size), configuration: bridge.configuration())
+        web = PanelWebView(frame: NSRect(origin: .zero, size: geometry.expandedRect.size), configuration: bridge.configuration())
         web.autoresizingMask = [.width, .height]
         web.navigationDelegate = self
         web.uiDelegate = bridge
@@ -59,12 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem?.button?.image = Self.statusIcon()
         statusItem?.button?.imagePosition = .imageOnly
-        statusItem?.button?.target = self
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            let f = self?.statusItem?.button?.window?.frame ?? .zero
-            print("[ND] status window=\(f)")
-        }
-        statusItem?.button?.action = #selector(toggle)
+        statusItem?.menu = makeStatusMenu()
 
         installEditMenu()
 
@@ -74,7 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 self.setExpanded(false)
                 return nil
             }
-            if event.keyCode == 15, event.modifierFlags.contains(.command) {   // ⌘R
+            if event.keyCode == 15, event.modifierFlags.contains(.command),
+               ProcessInfo.processInfo.arguments.contains("--dev") {   // ⌘R 只在 --dev 下重载
                 self.loadUI()
                 return nil
             }
@@ -202,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         NSApp.mainMenu = main
     }
 
-    /// 菜单栏图标：带凹口的屏幕轮廓，一眼读作「刘海面板」。
+    /// 菜单栏图标：实心屏幕 + 顶部刘海缺口，和系统图标一样是 template。
     private static func statusIcon() -> NSImage {
         let img = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
             let p = NSBezierPath()
@@ -221,14 +217,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             p.line(to: NSPoint(x: 7.5, y: 10.5))
             p.curve(to: NSPoint(x: 6.6, y: 11.4), controlPoint1: NSPoint(x: 7.0, y: 10.5), controlPoint2: NSPoint(x: 6.6, y: 10.9))
             p.close()
-            p.lineWidth = 1.25
-            p.lineJoinStyle = .round
-            NSColor.black.setStroke()
-            p.stroke()
+            NSColor.black.setFill()
+            p.fill()
             return true
         }
         img.isTemplate = true
         return img
+    }
+
+    private func makeStatusMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "展开 / 收起", action: #selector(toggle), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出 NotchDesk", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        return menu
+    }
+
+    /// 设置就在面板里（模型 / Key），菜单只负责把面板叫到设置面板上。
+    @objc private func openSettings() {
+        setExpanded(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { [weak self] in
+            self?.web.evaluateJavaScript("window.openSettings && openSettings()")
+        }
     }
 
     @objc private func toggle() { setExpanded(!expanded) }

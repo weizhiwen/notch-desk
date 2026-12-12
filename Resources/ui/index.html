@@ -39,29 +39,7 @@
       <div class="bar">
         <span class="chip" id="tr-dir">英 → 中</span>
         <span class="spacer"></span>
-        <button class="icon-btn" id="tr-gear" title="翻译设置">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.6h4.2M9.6 4.6h3.9M2.5 11.4h3.9M9.3 11.4h4.2"/><circle cx="8.1" cy="4.6" r="1.6"/><circle cx="7.8" cy="11.4" r="1.6"/></svg>
-        </button>
         <button class="btn primary" id="tr-go">翻译 <kbd>⌘↵</kbd></button>
-      </div>
-
-      <!-- 设置 popover：锚在齿轮下方，不占版面 -->
-      <div class="pop" id="tr-settings" hidden>
-        <label>Base URL</label>
-        <input class="field" id="tr-base" placeholder="https://api.deepseek.com/v1" spellcheck="false">
-        <label>模型</label>
-        <input class="field" id="tr-model" placeholder="deepseek-chat" spellcheck="false">
-        <label>API Key（存本机，仅本账号可读）</label>
-        <div class="row">
-          <div class="pw-field">
-            <input class="field" id="tr-key" type="password" placeholder="sk-…" spellcheck="false">
-            <button class="icon-btn eye" id="tr-eye" title="显示 / 隐藏">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.8"/></svg>
-            </button>
-          </div>
-          <button class="btn primary" id="tr-save">保存</button>
-        </div>
-        <span class="hint" id="tr-keystate"></span>
       </div>
 
       <textarea id="tr-in" rows="2" placeholder="粘贴原文，⌘↵ 翻译" spellcheck="false"></textarea>
@@ -138,6 +116,35 @@
           <span class="ocr-img-tip">滚轮缩放 · 拖动平移 · 双击复位</span>
         </div>
         <textarea id="ocr-out" placeholder=" " spellcheck="false" wrap="off"></textarea>
+      </div>
+    </section>
+
+    <!-- 设置：不进 tab 栏，从菜单栏「设置…」进来 -->
+    <section class="pane" id="pane-settings">
+      <div class="bar">
+        <button class="btn" id="set-back">返回</button>
+        <span class="spacer"></span>
+        <span class="hint" id="tr-keystate"></span>
+        <button class="btn primary" id="tr-save">保存</button>
+      </div>
+      <div class="grow settings">
+        <div class="group">
+          <label for="tr-base">Base URL</label>
+          <input class="field" id="tr-base" placeholder="https://api.deepseek.com/v1" spellcheck="false">
+        </div>
+        <div class="group">
+          <label for="tr-model">模型</label>
+          <input class="field" id="tr-model" placeholder="deepseek-chat" spellcheck="false">
+        </div>
+        <div class="group">
+          <label for="tr-key">API Key（存本机，仅本账号可读）</label>
+          <div class="pw-field">
+            <input class="field" id="tr-key" type="password" placeholder="sk-…" spellcheck="false">
+            <button class="icon-btn eye" id="tr-eye" title="显示 / 隐藏">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.8"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   </div>

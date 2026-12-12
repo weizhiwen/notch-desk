@@ -81,7 +81,7 @@ kbd {
   background: var(--accent-soft);
   pointer-events: none;
   z-index: 0;
-  transition: transform .28s var(--spring), width .28s var(--spring), height .28s var(--spring);
+  transition: transform .28s var(--spring), width .28s var(--spring), height .28s var(--spring), opacity .16s ease;
 }
 
 .tab {
@@ -271,27 +271,11 @@ a:focus-visible,
 .copy:hover { color: var(--fg); border-color: var(--accent-line); }
 .copy:active { transform: scale(.95); }
 
-/* 设置 popover：锚在齿轮下方 */
-.pop {
-  position: absolute;
-  top: 40px;
-  right: 16px;
-  width: 292px;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  border-radius: var(--radius);
-  /* 必须完全不透明：带 alpha 时底下的 16px 正文会透出 1-2 阶压在字段上 */
-  background: #1c1c21;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
-  transform-origin: top right;
-}
-.pop label { font-size: var(--fs-hint); color: var(--dim); }
-.pop .row { display: flex; align-items: center; gap: 6px; }
-.pop .hint { white-space: nowrap; }
+/* ───────── 设置 ───────── */
+.settings { display: flex; flex-direction: column; gap: 14px; padding-top: 2px; }
+.settings .group { display: flex; flex-direction: column; gap: 6px; }
+.settings label { font-size: var(--fs-hint); color: var(--dim); }
+.settings .pw-field { flex: 0 0 auto; width: 100%; }
 
 /* ───────── JSON ───────── */
 .json-body { position: relative; display: flex; flex-direction: column; min-height: 0; }

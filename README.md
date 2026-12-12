@@ -35,7 +35,9 @@ Key 存在 `~/Library/Application Support/NotchDesk/api-key`，权限 0600。
 ./build.sh          # 只在本地构建，产物在 .build/NotchDesk.app
 open .build/NotchDesk.app
 
-./package.sh        # 出 release 资产：dist/ 下同时生成 zip 和 dmg
+./package.sh        # 只出 release 资产：dist/ 下同时生成 zip 和 dmg
+
+./release.sh minor  # 一条命令发版：撞版本号 → 提交 → 打 tag → 推送 → 打包 → gh release
 ```
 
 ## 常用脚本
@@ -45,9 +47,10 @@ open .build/NotchDesk.app
 | `./build.sh` | 只构建，产物 `.build/NotchDesk.app` |
 | `./restart.command` | 构建 + 重启当前实例；双击也能跑，构建失败不会杀掉正在跑的进程 |
 | `./restart.command --dev` | 同上，但界面从仓库 `Resources/ui` 直接读；改完 UI 在面板里按 `⌘R` 重载，不必重新构建 |
-| `./package.sh` | 出 release 资产（zip + dmg）到 `dist/` |
+| `./package.sh` | 只出 release 资产（zip + dmg）到 `dist/`，不提交不发布 |
+| `./release.sh [major\|minor\|patch\|X.Y.Z]` | 一键发版，默认 `patch`：改 `Info.plist` 版本 → 提交 → 打 annotated tag → 推送 → 打包 → `gh release create --generate-notes` |
 
-T3 Code 的项目脚本里也放了这三个按钮：重新生成 / 开发模式 / 打 release 包。
+T3 Code 的项目脚本里也放了这些按钮：重新生成 / 开发模式 / 发布（就是 `./release.sh`）。
 
 首次运行后，把 `NotchDesk.app` 拖进「应用程序」或加进登录项即可常驻。
 
@@ -63,14 +66,15 @@ T3 Code 的项目脚本里也放了这三个按钮：重新生成 / 开发模式
 | `⌘↵` | 翻译（翻译页）、格式化（JSON 页） |
 | `↵` | 计算并复制结果（计算页） |
 | 点击其他 app | 收起 |
-| 菜单栏 `◔` | 备用入口 |
+| 菜单栏图标 | 点开菜单：展开 / 收起、设置…（模型与 Key）、退出 |
 
 ## 结构
 
 ```
 Sources/NotchDesk/
 ├── main.swift            NSApplication 启动
-├── AppDelegate.swift     面板、热键、生命周期
+├── AppDelegate.swift     面板、热键、菜单栏图标与菜单、生命周期
+├── PanelWebView.swift    面板用的 WKWebView（去掉右键重新载入等浏览器菜单）
 ├── NotchPanel.swift      贴在刘海上的无边框 NSPanel
 ├── NotchGeometry.swift   刘海尺寸与两种 rect
 ├── NotchPath.swift       漏斗形遮罩路径

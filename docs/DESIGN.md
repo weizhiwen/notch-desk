@@ -36,7 +36,7 @@
 | `--line` / `--field` / `--card` | 8% / 5% / 4.5% 白 | 分隔线 / 输入底 / 卡片底 |
 | `--accent` `--accent-text` `--accent-soft` `--accent-line` | 默认蓝 | 强调色，原生 `accentJS()` 会整体覆盖，跟随系统强调色 |
 | `--warn` | `#ffb86b` | 错误、警告 |
-| `--radius` | 12px | 卡片、popover；按钮/输入用 8px |
+| `--radius` | 12px | 卡片；按钮/输入用 8px |
 
 **字号只有六档**，新增文字只能从这六档里选：
 
@@ -57,14 +57,16 @@
 
 - **主按钮** `.btn.primary`：每页唯一，承载该页第一动作。翻译页是「翻译 ⌘↵」，JSON / 密码 / 文字识别页是「复制」。
 - **次按钮** `.btn`、**图标按钮** `.icon-btn`（命中区不小于 16×16，实际约 26×26）、**小胶囊** `.copy`（只出现在译文卡右上）。
-- **popover** `.pop`：绝对定位锚在触发按钮下方，**不许推挤版面**；背景必须完全不透明（当前实心 `#1c1c21`）。带 alpha 时底下 16px 正文会透出 1–2 阶压在字段上，`backdrop-filter` 解决不了。
+- **页头 bar**（`.bar`）：返回/主按钮在左、主按钮在右；设置页没有 tab 项。
 - **toast**：贴底 18px，1.4s 自动消失。会盖住的内容区要给底部留 30px 留白。
 - **空态** `.empty`：图标 + 一句主文案 + 一句操作提示。
 - **卡片** `.card`、**输入** `.field`、**chip**、**hint**、**kbd** 形态见 `app.css`，不要另起一套。
 
-## 4. 五个页面
+## 4. 页面
 
-**翻译**：方向 chip 在左、齿轮 + 主按钮在右，不要再出现第二个叫「翻译」的同色 pill。输入框随内容长高（74–150px），不固定高度。设置 popover 锚在齿轮下方。API Key 用密码框加显隐切换。译文卡右上常驻「复制」。
+**翻译**：方向 chip 在左、主按钮在右，不要再出现第二个叫「翻译」的同色 pill。输入框随内容长高（74–150px），不固定高度。译文卡右上常驻「复制」。
+
+**设置**：不进 tab 栏，只能从菜单栏「设置…」进。整页三组字段（Base URL / 模型 / API Key），左「返回」回上一个 tab，右「保存」是唯一主按钮，Key 状态在保存按钮左侧。API Key 用密码框加显隐切换，不回显明文。
 
 **JSON**：粘贴或 ⌘↵ 后渲染成树，文本框退化为粘贴入口。折叠箭头命中区 ≥ 16px，整行可点折叠；键名和值双击可编辑。空态是一个投放区。
 
@@ -89,8 +91,7 @@
 | 按压 | 90ms，缩到 0.95，`--press` |
 | hover、颜色变化 | 130ms ease |
 | 页切换 | 旧页 160ms 上移淡出；新页 200ms 入场；子元素每 35ms 错峰 |
-| tab 指示器 | 280ms `--spring` 滑到新位置 |
-| popover | 展开 190ms 缩放 + 字段每 25ms 错峰；关闭 120ms |
+| tab 指示器 | 280ms `--spring` 滑到新位置；进设置页 160ms 淡出 |
 | 复制按钮 | 原地变对勾，对勾描线 220ms，1.5s 后还原 |
 | 历史值点击复制 | 行内 scale 1 → 1.12 → 1，220ms `--spring` |
 | 密码生成 | 字符逐位解码 380ms |
@@ -115,7 +116,8 @@
 
 - `window.nd.emit({ e: 'delta' | 'done' | 'error' | 'ocr' | 'key', ... })`
 - `window.nd.onExpand(bool)`
-- 全局函数 `selectPane(name)`，name ∈ translate / json / password / calc / ocr
+- 全局函数 `selectPane(name)`，name ∈ translate / json / password / calc / ocr / settings
+- 全局函数 `openSettings()`：菜单栏「设置…」调用，打开设置页（`selectPane('settings')`）
 - CSS 变量 `--notch-h`
 - `<style id="nd-accent">`（原生自建，不要在 HTML 里手写）
 

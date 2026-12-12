@@ -75,6 +75,7 @@ function flash(msg, warn = false) {
 const tabs = [...document.querySelectorAll('.tab')];
 const panes = [...document.querySelectorAll('.pane')];
 let current = 'translate';
+let lastTab = 'translate';   // 设置页的返回目标
 
 // 新页子元素每 35ms 错峰入场
 function stagger(els, base = 100, step = 35) {
@@ -94,7 +95,10 @@ function stagger(els, base = 100, step = 35) {
 function moveInd(animate = true) {
   const t = $('.tab.active');
   const ind = $('#ind');
-  if (!t || !ind) return;
+  if (!ind) return;
+  // 设置页不在 tab 栏里，胶囊隐藏
+  ind.style.opacity = t ? '1' : '0';
+  if (!t) return;
   const apply = () => {
     ind.style.transform = `translate(${t.offsetLeft}px,${t.offsetTop}px)`;
     ind.style.width = t.offsetWidth + 'px';
@@ -116,6 +120,7 @@ function selectPane(name) {
   const prev = document.querySelector('.pane.active');
   const changed = current !== name;
   current = name;
+  if (name !== 'settings') lastTab = name;
   tabs.forEach((t) => t.classList.toggle('active', t.dataset.pane === name));
   if (prev && prev !== next) {
     prev.classList.remove('active');
@@ -133,6 +138,7 @@ function selectPane(name) {
   focusCurrent();
   // 切到文字识别页时，隐藏期间量不到尺寸，补一次铺图
   if (name === 'ocr') setTimeout(ocrRefit, 40);
+  if (name === 'settings') send('keyStatus');
 }
 
 function focusCurrent() {
@@ -142,6 +148,7 @@ function focusCurrent() {
     password: null,
     calc: '#calc-in',
     ocr: '#ocr-out',
+    settings: '#tr-base',
   };
   const sel = map[current];
   if (sel) setTimeout(() => $(sel) && $(sel).focus(), 30);
@@ -227,19 +234,10 @@ function growTr() {
 trIn.addEventListener('input', growTr);
 
 // 设置面板锚在齿轮下方，缩放展开、字段错峰
-$('#tr-gear').addEventListener('click', () => {
-  const el = $('#tr-settings');
-  const open = el.hidden;
-  el.hidden = !open;
-  $('#tr-gear').classList.toggle('on', open);
-  if (!open) return;
-  send('keyStatus');
-  if (!REDUCED) {
-    el.animate([{ opacity: 0, transform: 'translateY(-6px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.2,1.25,.4,1)' });
-    stagger(el.children, 40, 25);
-  }
-  trBase.focus();
-});
+$('#set-back').addEventListener('click', () => selectPane(lastTab));
+
+// 菜单栏「设置…」进来：整页设置
+window.openSettings = () => selectPane('settings');
 
 $('#tr-eye').addEventListener('click', () => {
   const show = trKey.type === 'password';

@@ -11,6 +11,7 @@ mkdir -p "$APP/Contents/MacOS"
 cp .build/release/NotchDesk "$APP/Contents/MacOS/NotchDesk"
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$APP/Contents/Resources/ui"
 cp -R Resources/ui "$APP/Contents/Resources/ui"
 codesign --force --sign - "$APP" >/dev/null
