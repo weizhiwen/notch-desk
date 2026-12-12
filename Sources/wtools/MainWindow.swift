@@ -16,7 +16,7 @@ enum ThemeMode: String {
 /// 普通可缩放窗口：系统标题栏 + 玻璃内容。关掉只是隐藏，退出走菜单或 ⌘Q。
 final class MainWindow: NSWindow {
     static let frameAutosaveName = "wtoolsMainWindow"
-    static let defaultContentSize = NSSize(width: 800, height: 494)   // 800 / 1.618 ≈ 494
+    static let defaultContentSize = NSSize(width: 880, height: 544)   // 880 / 1.618 ≈ 544
     static let minContentSize = NSSize(width: 520, height: 400)
 
     var theme: ThemeMode = .system { didSet { applyTheme() } }

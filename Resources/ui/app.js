@@ -72,6 +72,9 @@ function flash(msg, warn = false) {
   flashTimer = setTimeout(() => el.classList.remove('show'), 1400);
 }
 
+// 颜色唯一来源是 CSS 令牌：动画用色也从变量读，跟随系统强调色与深浅外观
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
 const tabs = [...document.querySelectorAll('.tab')];
 const panes = [...document.querySelectorAll('.pane')];
 let current = 'translate';
@@ -84,7 +87,7 @@ function stagger(els, base = 100, step = 35) {
     } else {
       el.animate(
         [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-        { duration: 240, delay: base + i * step, easing: EASE_OUT, fill: 'backwards' },
+        { duration: 200, delay: base + i * step, easing: EASE_OUT, fill: 'backwards' },
       );
     }
   });
@@ -636,33 +639,120 @@ function makePassword(o) {
 }
 
 const pwOut = $('#pw-out');
+let pwValue = ''; // 最新完整密码：复制只读这个，不等逐位解码
+let scrambleSeq = 0; // 只有最新一轮解码能写 DOM
 
-// 字符逐位解码
+/* 逐字显现：每帧只写最终密码的真实前缀，显现字数单调增加；
+   新一轮开始后旧循环立即退出，避免多个 rAF 并发写同一个元素 */
 function scrambleText(el, target, dur = 380) {
   if (REDUCED) { el.textContent = target; return; }
-  const pool = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+';
+  const seq = ++scrambleSeq;
+  // 先按最终文本占住高度，否则内容驱动的卡片会随字数增长忽高忽低；
+  // 量完立刻清空，第一帧之前 DOM 就是合法的空前缀，不会闪一下旧密码
+  el.textContent = target;
+  el.style.minHeight = el.offsetHeight + 'px';
+  el.textContent = '';
   const t0 = performance.now();
-  const n = Math.max(target.length, 1);
+  const n = target.length;
+  let count = 0;
   (function frame(now) {
+    if (seq !== scrambleSeq) return;
     const p = Math.min(1, (now - t0) / dur);
-    let out = '';
-    for (let i = 0; i < target.length; i++) {
-      const lp = p * 1.6 - (i / n) * 0.6;
-      out += lp >= 1 ? target[i] : (lp <= 0 ? '' : pool[Math.floor(Math.random() * pool.length)]);
-    }
-    el.textContent = out;
-    if (p < 1) requestAnimationFrame(frame);
+    const next = p >= 1 ? n : Math.round(n * p);
+    if (next > count) { count = next; el.textContent = target.slice(0, count); }
+    if (p >= 1) { el.style.minHeight = ''; return; }
+    requestAnimationFrame(frame);
   })(t0);
 }
 
-function regenPassword(animate = true) {
+function regenPassword(animate = true, short = false) {
   const o = pwOptions();
   $('#pw-lenv').textContent = o.length;
   const pw = makePassword(o);
-  if (animate) scrambleText(pwOut, pw);
-  else pwOut.textContent = pw;
+  pwValue = pw;
+  if (animate) {
+    // 完整版时长跟着长度走：6 位 500ms、20 位 600ms、64 位 1200ms，约每帧出一个字
+    const dur = Math.min(1200, Math.max(500, pw.length * 30));
+    scrambleText(pwOut, pw, short ? 160 : dur);
+    playGuy(short, dur);
+  } else {
+    scrambleSeq++; // 丢弃可能还在跑的解码循环
+    pwOut.style.minHeight = '';
+    pwOut.textContent = pw;
+  }
   if (animate && !REDUCED) {
-    pwOut.animate([{ borderColor: 'rgba(122,162,255,.7)' }, { borderColor: 'rgba(255,255,255,.08)' }], { duration: 520, easing: 'ease-out' });
+    pwOut.animate([{ borderColor: cssVar('--accent-line') }, { borderColor: cssVar('--line') }], { duration: 520, easing: 'ease-out' });
+  }
+}
+
+// 密码页打字员：敲键和 scrambleText 同时开始，密码本身已先生成
+// 每次播放先取消上一轮，不排队、不叠实例、不留 timer；结束帧回到静态
+const pwGuy = $('#pw-guy');
+let guyAnims = [];
+let guyAt = -Infinity; // 首次点击不算连点
+
+function playGuy(short = false, dur = 500) {
+  guyAnims.forEach((a) => a.cancel());
+  guyAnims = [];
+  if (!pwGuy || REDUCED) return;
+  const now = performance.now();
+  const rapid = now - guyAt < 700; // 短时间连点：多两滴汗，不加时长
+  guyAt = now;
+  const one = (sel) => pwGuy.querySelector(sel);
+  const play = (el, frames, opt) => { if (el) guyAnims.push(el.animate(frames, opt)); };
+  // 手臂绕肩关节敲、键帽上跳一下
+  const tap = (el, deg, delay, dur, count) => play(el, [
+    { transform: 'rotate(0deg)' },
+    { transform: `rotate(${deg}deg)`, offset: .45 },
+    { transform: 'rotate(0deg)' },
+  ], { duration: dur, delay, iterations: count, easing: 'ease-in-out' });
+  const bob = (el, delay, dur, count) => play(el, [
+    { transform: 'none' },
+    { transform: 'translateY(-1.6px)', offset: .5 },
+    { transform: 'none' },
+  ], { duration: dur, delay, iterations: count, easing: 'ease-in-out' });
+
+  play(one('.guy-body'), [
+    { transform: 'none' },
+    { transform: 'translateY(1.5px) rotate(-1.6deg)', offset: .18 },
+    { transform: 'translateY(1.5px) rotate(-1.6deg)', offset: .88 },
+    { transform: 'none' },
+  ], { duration: short ? 160 : dur, easing: 'ease-in-out' });
+
+  const arms = pwGuy.querySelectorAll('.guy-arm');
+  const keys = pwGuy.querySelectorAll('.guy-key');
+  if (short) {
+    tap(arms[0], -15, 0, 60, 2);
+    tap(arms[1], 15, 24, 60, 2);
+    bob(keys[0], 0, 60, 2);
+    bob(keys[1], 24, 60, 2);
+    return;
+  }
+
+  // 敲击次数跟着时长走，最后一个键和最后一个字同时收尾
+  const taps = Math.max(4, Math.round((dur - 160) / 85));
+  tap(arms[0], -18, 60, 85, taps);
+  tap(arms[1], 18, 102, 85, taps - 1);
+  bob(keys[0], 60, 85, taps);
+  bob(keys[1], 102, 85, taps - 1);
+  bob(one('.guy-head'), 60, 100, taps);
+  // 收尾：单手敲 Return
+  play(keys[2], [
+    { transform: 'none' },
+    { transform: 'translateY(2px)', offset: .4 },
+    { transform: 'none' },
+  ], { duration: 90, delay: dur - 100, easing: 'ease-out' });
+  [...pwGuy.querySelectorAll('.guy-fly')].forEach((el, i) => play(el, [
+    { opacity: 0, transform: 'none' },
+    { opacity: .9, transform: 'translateY(-2.5px)', offset: .45 },
+    { opacity: 0, transform: 'translateY(-5px)' },
+  ], { duration: 150, delay: Math.round(dur * (0.22 + i * 0.14)), easing: 'ease-out' }));
+  if (rapid) {
+    [...pwGuy.querySelectorAll('.guy-sweat')].forEach((el, i) => play(el, [
+      { opacity: 0, transform: 'translateY(-2px)' },
+      { opacity: .9, transform: 'none', offset: .3 },
+      { opacity: 0, transform: 'translateY(4px)' },
+    ], { duration: 300, delay: Math.round(dur * 0.18) + i * Math.round(dur * 0.12), easing: 'ease-out' }));
   }
 }
 
@@ -694,17 +784,17 @@ pwDef.addEventListener('input', () => {
 
 pwLen.addEventListener('input', () => {
   fillRange(pwLen);
-  regenPassword();
+  regenPassword(true, true);
   if (!REDUCED) {
     $('#pw-lenv').animate([{ transform: 'translateY(-4px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: EASE_OUT });
   }
 });
 
 ['#pw-lower', '#pw-upper', '#pw-digits', '#pw-symbols', '#pw-noamb']
-  .forEach((sel) => $(sel).addEventListener('input', () => regenPassword()));
+  .forEach((sel) => $(sel).addEventListener('input', () => regenPassword(true, true)));
 
 $('#pw-gen').addEventListener('click', () => regenPassword());
-$('#pw-copy').addEventListener('click', (e) => copyText(pwOut.textContent, 30, e.currentTarget, '30s 后清空'));
+$('#pw-copy').addEventListener('click', (e) => copyText(pwValue, 30, e.currentTarget, '30s 后清空'));
 
 const FN = {
   sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, tan: Math.tan,

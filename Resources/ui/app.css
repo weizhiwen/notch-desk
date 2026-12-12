@@ -9,11 +9,12 @@
   --dim: rgba(238, 240, 243, .68);
   --faint: rgba(238, 240, 243, .40);
   --line: rgba(var(--ink), .08);
-  --field: rgba(var(--ink), .05);
+  --field: rgba(var(--ink), .07);
   --card: rgba(var(--ink), .045);
   /* 浮在内容上的小底：复制胶囊、toast */
   --panel: rgba(28, 28, 33, .72);
   --toast-bg: rgba(30, 30, 36, .94);
+  --shadow-toast: 0 6px 20px rgba(0, 0, 0, .35);
   /* JSON 语法色 */
   --json-key: #9ec8ff;
   --json-str: #a6e3a1;
@@ -23,6 +24,8 @@
   --accent-text: #a8c2ff;
   --accent-soft: rgba(122, 162, 255, .16);
   --accent-line: rgba(122, 162, 255, .45);
+  /* 压在实心 accent 上的深字，系统换成浅强调色也读得清 */
+  --accent-ink: 11, 16, 32;
   --warn: #ffb86b;
   /* 对比：删行 / 增行 */
   --del-bg: rgba(255, 107, 107, .16);
@@ -55,6 +58,7 @@
     --faint: rgba(21, 23, 27, .40);
     --panel: rgba(252, 252, 254, .80);
     --toast-bg: rgba(250, 250, 253, .96);
+    --shadow-toast: 0 6px 20px rgba(0, 0, 0, .18);
     --warn: #b0561b;
     --del-bg: rgba(214, 60, 60, .12);
     --del-txt: #9e2c2c;
@@ -67,8 +71,6 @@
     --json-num: #a25a13;
     --json-bool: #7248b8;
   }
-  /* 叠加在主按钮上的快捷键提示：强调色底配深字，两种主题一致 */
-  .toast { box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
 }
 
 [hidden] { display: none !important; }
@@ -113,7 +115,7 @@ kbd {
   padding: 10px 8px;
 }
 
-/* 独立的滑动胶囊，落在 active tab 下面 */
+/* 独立的滑动胶囊，落在 active tab 下面；中性底，不跟 accent 抢注意力 */
 .ind {
   position: absolute;
   left: 0;
@@ -121,7 +123,7 @@ kbd {
   width: 0;
   height: 0;
   border-radius: 8px;
-  background: var(--accent-soft);
+  background: rgba(var(--ink), .10);
   pointer-events: none;
   z-index: 0;
   transition: transform .28s var(--spring), width .28s var(--spring), height .28s var(--spring), opacity .16s ease;
@@ -144,7 +146,9 @@ kbd {
   transition: background .13s ease, color .13s ease, transform .09s var(--press);
 }
 .tab svg { width: 15px; height: 15px; opacity: .75; transform-box: fill-box; transform-origin: center; }
-.tab:hover { color: var(--fg); background: rgba(var(--ink), .055); }
+.tab:hover { color: var(--fg); }
+/* active 的底色只由胶囊画，hover 不再叠第二层 */
+.tab:not(.active):hover { background: rgba(var(--ink), .055); }
 .tab.active { color: var(--fg); background: none; }
 .tab.active svg { opacity: 1; color: var(--accent-text); }
 .tab:active { transform: scale(.95); }
@@ -156,7 +160,7 @@ kbd {
 .shell.nav-hidden .tabs,
 .shell.nav-hidden .divider { display: none; }
 
-.divider { flex: 0 0 auto; width: 1px; background: rgba(var(--ink), .07); }
+.divider { flex: 0 0 auto; width: 1px; background: var(--line); }
 
 .main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 
@@ -199,9 +203,11 @@ kbd {
 }
 .btn:hover { background: rgba(var(--ink), .14); }
 .btn:active { transform: scale(.95); }
-.btn.primary { background: var(--accent); color: #0b1020; }
-.btn.primary:hover { background: #8fb2ff; }
-.btn.primary kbd { color: rgba(11, 16, 32, .6); border-color: rgba(11, 16, 32, .25); }
+.btn.primary { background: var(--accent); color: rgb(var(--accent-ink)); }
+/* hover / pressed 由 accent 现算，跟随系统强调色，不写死蓝色 */
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 84%, white); }
+.btn.primary:active { background: color-mix(in srgb, var(--accent) 88%, black); }
+.btn.primary kbd { color: rgba(var(--accent-ink), .6); border-color: rgba(var(--accent-ink), .25); }
 .btn:disabled { opacity: .45; }
 
 .icon-btn {
@@ -216,7 +222,7 @@ kbd {
 .icon-btn svg { width: 15px; height: 15px; }
 .icon-btn:hover { color: var(--fg); background: rgba(var(--ink), .08); }
 .icon-btn:active { transform: scale(.95); }
-.icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+.icon-btn.on { color: var(--accent-text); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
 
 .chip {
   font-size: var(--fs-ui);
@@ -323,11 +329,24 @@ a:focus-visible,
 .copy:hover { color: var(--fg); border-color: var(--accent-line); }
 .copy:active { transform: scale(.95); }
 
-/* ───────── 设置 ───────── */
-.settings { display: flex; flex-direction: column; gap: 14px; padding-top: 2px; }
-.settings .group { display: flex; flex-direction: column; gap: 6px; }
-.settings label { font-size: var(--fs-hint); color: var(--dim); }
+/* 设置：按保存边界分「通用 / 翻译模型」两章，表单最大宽 640px */
+.settings { display: flex; flex-direction: column; gap: 16px; max-width: 640px; overflow-y: auto; }
+.settings .sect { display: flex; flex-direction: column; gap: 8px; }
+.settings .sect-title { margin: 0; font-size: var(--fs-body); font-weight: 600; line-height: 1.3; color: var(--fg); }
+.settings .group { display: flex; flex-direction: column; gap: 4px; }
+.settings label { font-size: var(--fs-ui); color: var(--dim); }
 .settings .pw-field { flex: 0 0 auto; width: 100%; }
+/* 保存只提交模型配置，跟着这一组走，不做全局悬浮操作 */
+.settings .sect-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+/* 最小高度下收紧一层间距，优先让表单和保存一屏放下 */
+@media (max-height: 460px) {
+  .settings { gap: 10px; }
+  .settings .sect { gap: 4px; }
+  .settings .sect > .hint { display: none; }
+  .settings .range { margin: 0; }
+}
+/* 设置页的滑块沿用密码页的样式 */
+.settings .range { margin: 2px 0 4px; }
 
 /* 分段选择器：三选一的平铺按钮，不用下拉 */
 .seg {
@@ -443,7 +462,7 @@ a:focus-visible,
 .jn2 { color: var(--json-num); }
 .jb { color: var(--json-bool); }
 .jz { color: var(--dim); }
-.jp { color: var(--faint); }
+.jp { color: var(--dim); }
 .jk, .js, .jn2, .jb, .jz { cursor: text; }
 
 .jed {
@@ -460,13 +479,26 @@ a:focus-visible,
 .jed.bad { border-color: var(--warn); background: rgba(255, 184, 107, .12); }
 
 /* ───────── 密码 ───────── */
+/* 密码卡在上占整行宽度，打字员在下、水平居中于卡片 */
+.pw-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 0 0 auto; }
+.pw-stage .pw-card { align-self: stretch; }
+.pw-guy { flex: 0 0 auto; width: 96px; height: 96px; color: var(--dim); }
+.pw-guy svg { display: block; width: 100%; height: 100%; }
+.pw-guy > svg > rect, .guy-keys { opacity: .7; }
+/* 动画只在关节处平移/旋转，fill-box 让 origin 跟着每个图形自己的包围盒 */
+.guy-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.guy-arm-l { transform-box: fill-box; transform-origin: 100% 0; }
+.guy-arm-r { transform-box: fill-box; transform-origin: 0 0; }
+.guy-fly, .guy-sweat { opacity: 0; }
+
 .pw-card {
-  height: 96px;
+  /* 高度跟内容走：一行 30px 行高 + 上下 10px 内边距 + 2px 边框 = 52px，长密码自动增高 */
+  min-height: 52px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 18px;
+  padding: 10px 18px;
   font: 500 var(--fs-pw)/1.5 var(--mono);
   word-break: break-all;
   text-align: center;
@@ -516,7 +548,7 @@ a:focus-visible,
   top: 1px;
   width: 4px;
   height: 7px;
-  border: solid #0c0c0e;
+  border: solid rgb(var(--accent-ink));
   border-width: 0 1.6px 1.6px 0;
   transform: rotate(40deg);
   animation: tick .2s var(--spring);
@@ -555,7 +587,7 @@ a:focus-visible,
 }
 .calc-out.long { font-size: 26px; }
 .calc-out.error { font: 400 var(--fs-body)/1.6 -apple-system, sans-serif; color: var(--warn); white-space: normal; }
-.calc-out.idle { font: 400 var(--fs-body)/1.6 -apple-system, sans-serif; color: var(--faint); }
+.calc-out.idle { font: 400 var(--fs-body)/1.6 -apple-system, sans-serif; color: var(--dim); }
 
 .hist {
   overflow-y: auto;
@@ -741,7 +773,7 @@ a:focus-visible,
   border-radius: 999px;
   background: var(--toast-bg);
   border: 1px solid var(--line);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  box-shadow: var(--shadow-toast);
   font-size: var(--fs-ui);
   color: var(--fg);
   white-space: nowrap;
