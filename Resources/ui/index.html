@@ -89,7 +89,7 @@
         <span class="spacer"></span>
         <span class="hint">长度 <b id="pw-lenv">20</b></span>
       </div>
-      <input type="range" id="pw-len" min="6" max="64" value="20">
+      <input type="range" class="range" id="pw-len" min="6" max="64" value="20">
       <div class="checks">
         <label><input type="checkbox" id="pw-lower" checked>小写 a-z</label>
         <label><input type="checkbox" id="pw-upper" checked>大写 A-Z</label>
@@ -166,6 +166,10 @@
             <button class="seg-btn" data-theme="dark" role="radio" aria-checked="false">深色</button>
             <button class="seg-btn" data-theme="light" role="radio" aria-checked="false">浅色</button>
           </div>
+        </div>
+        <div class="group">
+          <label for="pw-def">密码默认长度 <b id="pw-defv">20</b></label>
+          <input type="range" class="range" id="pw-def" min="6" max="64" value="20">
         </div>
         <div class="group">
           <label for="tr-base">Base URL</label>

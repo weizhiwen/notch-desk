@@ -668,12 +668,32 @@ function regenPassword(animate = true) {
 
 // 滑块轨道填充到当前值
 const pwLen = $('#pw-len');
-function fillPwLen() {
-  const p = ((pwLen.value - pwLen.min) / (pwLen.max - pwLen.min)) * 100;
-  pwLen.style.setProperty('--p', p + '%');
+const pwDef = $('#pw-def');
+const PW_LEN_KEY = 'pw.len';
+
+function fillRange(el) {
+  const p = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.setProperty('--p', p + '%');
 }
+
+// 设置页的默认长度：立即生效并记住，不走「保存」
+function applyDefaultLen(n) {
+  const v = Math.min(+pwLen.max, Math.max(+pwLen.min, +n || 20));
+  pwLen.value = v;
+  pwDef.value = v;
+  $('#pw-defv').textContent = v;
+  fillRange(pwLen);
+  fillRange(pwDef);
+}
+
+pwDef.addEventListener('input', () => {
+  applyDefaultLen(pwDef.value);
+  localStorage.setItem(PW_LEN_KEY, pwLen.value);
+  regenPassword(false);
+});
+
 pwLen.addEventListener('input', () => {
-  fillPwLen();
+  fillRange(pwLen);
   regenPassword();
   if (!REDUCED) {
     $('#pw-lenv').animate([{ transform: 'translateY(-4px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: EASE_OUT });
@@ -1204,7 +1224,7 @@ loadTrSettings();
 updateCalc();
 updateDir();
 growTr();
-fillPwLen();
+applyDefaultLen(localStorage.getItem(PW_LEN_KEY));
 regenPassword(false);
 renderHistory();
 syncOcrEmpty();
