@@ -20,24 +20,38 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
     }
 
     /// 强调色读系统设置，注入成 CSS 变量；用户改颜色或改外观时重新跑一遍同一个脚本。
+    /// 系统强调色是满饱和原色，直接铺在 hudWindow 玻璃上会跳。注入前先降饱和、
+    /// 再把明度拉到目标值：深色底实心按钮要够亮才压得住深字，浅色底要够暗白字才读得清。
+    /// 色相不动，用户换系统强调色时仍能分辨蓝/绿/紫，只是都柔和一档。
     static func accentJS(dark: Bool) -> String {
         let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? NSColor.systemBlue
-        func comps(_ l: NSColor) -> (Int, Int, Int) {
-            (Int((l.redComponent * 255).rounded()),
-             Int((l.greenComponent * 255).rounded()),
-             Int((l.blueComponent * 255).rounded()))
+        let src = [c.redComponent, c.greenComponent, c.blueComponent]
+        let gray = src.reduce(0, +) / 3
+        let desat: CGFloat = dark ? 0.42 : 0.30
+        var rgb = src.map { $0 * (1 - desat) + gray * desat }
+        let lum = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+        let target: CGFloat = dark ? 0.60 : 0.38
+        if lum < target {
+            let k = (target - lum) / (1 - lum)
+            rgb = rgb.map { $0 + k * (1 - $0) }
+        } else if lum > 0 {
+            let k = target / lum
+            rgb = rgb.map { $0 * k }
         }
-        let (r, g, b) = comps(c)
-        // 强调色当文字用：深色底混 45% 白提亮，浅色底压到 72% 保证够暗
-        let t: (CGFloat) -> CGFloat = { v in dark ? min(1, v * 0.55 + 0.45) : v * 0.72 }
-        let (lr, lg, lb) = comps(NSColor(srgbRed: t(c.redComponent), green: t(c.greenComponent),
-                                        blue: t(c.blueComponent), alpha: 1))
+        // 强调色当文字用：深色底再往白混一档，浅色底压暗一档
+        let textRgb = dark ? rgb.map { $0 + 0.35 * (1 - $0) } : rgb.map { $0 * 0.78 }
+        func ints(_ v: [CGFloat]) -> [Int] { v.map { Int((min(1, max(0, $0)) * 255).rounded()) } }
+        let (r, g, b) = (ints(rgb)[0], ints(rgb)[1], ints(rgb)[2])
+        let (lr, lg, lb) = (ints(textRgb)[0], ints(textRgb)[1], ints(textRgb)[2])
+        // 实心按钮上的字：新 accent 够亮用深字，不够亮用白字（浅色模式 --accent-ink 的白走这条）
+        let ink = target >= 0.5 ? "11,16,32" : "255,255,255"
         return """
         (function(){
           var id = 'nd-accent', s = document.getElementById(id);
           if (!s) { s = document.createElement('style'); s.id = id; document.head.appendChild(s); }
           s.textContent = ':root{--accent:rgb(\(r) \(g) \(b));--accent-text:rgb(\(lr) \(lg) \(lb));' +
-            '--accent-soft:rgba(\(r),\(g),\(b),.16);--accent-line:rgba(\(r),\(g),\(b),.45)}';
+            '--accent-soft:rgba(\(r),\(g),\(b),.16);--accent-line:rgba(\(r),\(g),\(b),.45);' +
+            '--accent-ink:\(ink)}';
         })();
         """
     }

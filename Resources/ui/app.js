@@ -868,6 +868,7 @@ function playGuy(short = false, dur = 500) {
   const rapid = now - guyAt < 700; // 短时间连点：多两滴汗，不加时长
   guyAt = now;
   const one = (sel) => pwGuy.querySelector(sel);
+  const KEY_O = .7; // 与 CSS 里 .guy-deck path 的底色一致，动画从这档推到 1
   const run = (el, list) => {
     if (el) guyAnims.push(el.animate(guyFrames(dur, list), { duration: dur, easing: 'linear' }));
   };
@@ -890,8 +891,8 @@ function playGuy(short = false, dur = 500) {
     const mine = bySide(side);
     mine.forEach((tp, i) => {
       const ret = !short && side === 1 && i === mine.length - 1;
-      const down = ret ? 'scaleY(1.15) rotate(-9deg)' : `scaleY(1.13) rotate(${deg}deg)`;
-      const hold = ret ? down : `scaleY(1.1) rotate(${deg * .7}deg)`;
+      const down = ret ? 'scaleY(1.1) rotate(-9deg)' : `scaleY(1.08) rotate(${deg}deg)`;
+      const hold = ret ? down : `scaleY(1.06) rotate(${deg * .7}deg)`;
       list.push({ t: tp.t - 20, tr: 'none', e: 'ease-in' });
       list.push({ t: tp.t, tr: down, e: 'linear' });
       list.push({ t: tp.t + 18, tr: hold, e: 'ease-out' });
@@ -905,20 +906,38 @@ function playGuy(short = false, dur = 500) {
 
   // 键帽：和手同一时刻下压，抬起后亮一下（filter 提亮，跟主题色无关）
   const keyTrack = (side) => {
-    const list = [{ t: 0, tr: 'none', fl: 'brightness(1)' }];
+    const list = [{ t: 0, tr: 'none', o: KEY_O }];
     bySide(side).forEach((tp) => {
-      list.push({ t: tp.t - 16, tr: 'none', fl: 'brightness(1)', e: 'ease-in' });
-      list.push({ t: tp.t + 2, tr: 'translateY(1.6px)', fl: 'brightness(1)', e: 'linear' });
-      list.push({ t: tp.t + 36, tr: 'translateY(1.6px)', fl: 'brightness(1.2)', e: 'ease-out' });
-      list.push({ t: tp.t + 62, tr: 'none', fl: 'brightness(2.8)', e: 'ease-out' });
-      list.push({ t: tp.t + 120, tr: 'none', fl: 'brightness(1.25)', e: 'ease-out' });
-      list.push({ t: tp.t + 190, tr: 'none', fl: 'brightness(1)' });
+      list.push({ t: tp.t - 16, tr: 'none', o: KEY_O, e: 'ease-in' });
+      list.push({ t: tp.t + 2, tr: 'translateY(1.2px)', o: KEY_O, e: 'linear' });
+      list.push({ t: tp.t + 36, tr: 'translateY(1.2px)', o: KEY_O, e: 'ease-out' });
+      list.push({ t: tp.t + 62, tr: 'none', o: 1, e: 'ease-out' });
+      list.push({ t: tp.t + 120, tr: 'none', o: .85, e: 'ease-out' });
+      list.push({ t: tp.t + 190, tr: 'none', o: KEY_O });
     });
-    list.push({ t: dur, tr: 'none', fl: 'brightness(1)' });
+    list.push({ t: dur, tr: 'none', o: KEY_O });
     return list;
   };
   run(one('.guy-key'), keyTrack(0));
   run(one('.guy-key-r'), keyTrack(1));
+
+  // 其余小键各自随机按下：每根键在自己的时间格子里敲，不会互相撞帧
+  const spare = pwGuy ? [...pwGuy.querySelectorAll('.guy-key-x')] : [];
+  const beats = short ? 1 : Math.max(2, Math.round(span / 220));
+  const slot = span / beats;
+  spare.forEach((el, i) => {
+    const list = [{ t: 0, tr: 'none', o: KEY_O }];
+    let prev = 0;
+    for (let j = 0; j < beats; j++) {
+      const at = Math.min(dur - tail, Math.max(prev + 24, intro + j * slot + i * slot * .3 + (Math.random() - .5) * slot * .7));
+      prev = at;
+      list.push({ t: at, tr: 'none', o: KEY_O, e: 'ease-in' });
+      list.push({ t: at + 16, tr: 'translateY(1.2px)', o: KEY_O, e: 'linear' });
+      list.push({ t: at + 44, tr: 'none', o: 1, e: 'ease-out' });
+      list.push({ t: at + 110, tr: 'none', o: KEY_O });
+    }
+    run(el, list);
+  });
 
   // 身体前倾、头晚 30ms 跟着低，收尾一起挺回来
   run(one('.guy-body'), [

@@ -43,7 +43,7 @@ Web 层只管内容：不要自己画窗口圆角、阴影、标题栏或拖动�
 | `--line` / `--field` / `--card` | 8% / 7% / 4.5% 墨 | 分隔线 / 输入底 / 卡片底。输入框必须比卡片亮一档，两者不能靠 0.5 个点区分 |
 | `--panel` / `--toast-bg` / `--shadow-toast` | 深灰 72% / 94% / 深色阴影 | 浮在内容上的小底：`.copy` 胶囊、toast；浅色模式另给一组亮底和轻阴影 |
 | `--json-key` `--json-str` `--json-num` `--json-bool` | 蓝绿橙紫 | JSON 语法色，浅色模式另给一组深色符 |
-| `--accent` `--accent-text` `--accent-soft` `--accent-line` `--accent-ink` | 默认蓝 | 强调色，原生 `accentJS(dark:)` 会整体覆盖，跟随系统强调色；`--accent-text` 深色底提亮、浅色底压暗；`--accent-ink` 是压在实心 accent 上的深字，hover / pressed 用 `color-mix` 现算，不写死蓝色 |
+| `--accent` `--accent-text` `--accent-soft` `--accent-line` `--accent-ink` | 默认蓝 | 强调色，原生 `accentJS(dark:)` 会整体覆盖，跟随系统强调色但先降饱和、再把明度拉到深色 0.60 / 浅色 0.38（系统原色满饱和铺在玻璃上会跳，算法在 `WebBridge.swift`）；`--accent-text` 深色底再混白、浅色底压暗；`--accent-ink` 由原生按注入后明度选深字或白字，压在实心 accent 上，hover / pressed 用 `color-mix` 现算，不写死蓝色 |
 | `--warn` | `#ffb86b` | 错误、警告 |
 | `--del-bg` `--del-txt` `--del-hl` | 淡红 / 浅红字 / 深红底 | 对比页删行、删段行内高亮 |
 | `--ins-bg` `--ins-txt` `--ins-hl` | 淡绿 / 浅绿字 / 深绿底 | 对比页增行、增段行内高亮 |
