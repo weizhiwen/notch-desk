@@ -2,7 +2,10 @@
 
 const send = (type, data = {}) => {
   const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nd;
-  if (h) h.postMessage({ type, ...data });
+  if (!h) return false;
+  if (type === 'cancel') stopTrMotion();
+  h.postMessage({ type, ...data });
+  return true;
 };
 const $ = (s) => document.querySelector(s);
 
@@ -121,6 +124,10 @@ function selectPane(name) {
   const next = $('#pane-' + name);
   const prev = document.querySelector('.pane.active');
   const changed = current !== name;
+  if (changed && current === 'translate') stopTrMotion();
+  if (changed && current === 'diff') stopDiffMotion();
+  if (changed && current === 'json') stopJsonMotion();
+  if (changed && current === 'calc') stopCalcMotion();
   current = name;
   tabs.forEach((t) => t.classList.toggle('active', t.dataset.pane === name));
   if (prev && prev !== next) {
@@ -138,7 +145,8 @@ function selectPane(name) {
   moveInd(changed);
   focusCurrent();
   // 切到文字识别页时，隐藏期间量不到尺寸，补一次铺图
-  if (name === 'ocr') setTimeout(ocrRefit, 40);
+  if (name === 'ocr') ocrRefit();
+  if (changed && (name === 'ocr' || prev === ocrPane)) syncOcrScan();
   if (name === 'settings') send('keyStatus');
 }
 
@@ -203,8 +211,26 @@ const trKey = $('#tr-key');
 const trState = $('#tr-keystate');
 
 const TR_DEFAULTS = { baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-chat' };
-let trBuffer = '';
+const trDir = $('#tr-dir');
+const trArrival = $('#tr-arrival');
+const trReduced = matchMedia('(prefers-reduced-motion: reduce)');
+const trText = document.createTextNode('');
 let trBusy = false;
+let trTo;
+let trManual = false;
+let trDeliver = false;
+let trTurn, trFlight, trScroll;
+
+function stopTrMotion() {
+  trDeliver = false;
+  trTurn?.cancel();
+  trFlight?.cancel();
+  cancelAnimationFrame(trScroll);
+  trScroll = 0;
+}
+
+document.addEventListener('visibilitychange', stopTrMotion);
+trReduced.addEventListener('change', stopTrMotion);
 
 function loadTrSettings() {
   try {
@@ -236,34 +262,88 @@ function setTrBusy(on) {
   if (go) go.disabled = on;
 }
 
-function translate(to) {
+function translate() {
   const text = trIn.value.trim();
   if (!text) return flash('先输入原文', true);
   if (trBusy) return;
-  trBuffer = '';
-  trOut.textContent = '';
+  trFlight?.cancel();
+  trDeliver = current === 'translate' && !document.hidden;
+  trArrival.textContent = trTo === 'en' ? 'A' : '文';
+  trText.data = '';
+  trOut.replaceChildren(trText);
   $('#tr-copy').hidden = true;
   setTrBusy(true);
   send('translate', {
     text,
-    to,
+    to: trTo,
     baseURL: trBase.value.trim() || TR_DEFAULTS.baseURL,
     model: trModel.value.trim() || TR_DEFAULTS.model,
   });
+}
+
+function appendTranslation(piece) {
+  if (!trBusy || !piece) return;
+  if (!trText.length) $('#tr-copy').hidden = false;
+  trText.appendData(piece);
+  // 同一帧内的多个片段只触发一次滚动测量。
+  if (!trScroll && current === 'translate' && !document.hidden) {
+    trScroll = requestAnimationFrame(scrollTranslation);
+  }
+}
+
+function scrollTranslation() {
+  trScroll = 0;
+  trOut.scrollTop = trOut.scrollHeight;
+}
+
+function finishTranslation() {
+  if (!trBusy) return;
+  setTrBusy(false);
+  if (trScroll) {
+    cancelAnimationFrame(trScroll);
+    scrollTranslation();
+  }
+  if (!trDeliver || !trText.data.trim() || trReduced.matches) return;
+  trDeliver = false;
+  trFlight = trArrival.animate([
+    { opacity: 0, transform: 'translateY(-4px)' },
+    { opacity: 1, transform: 'translateY(1px)', offset: .45 },
+    { opacity: 0, transform: 'translateY(6px)' },
+  ], { duration: 200, easing: 'ease-in-out' });
 }
 
 // 有汉字就译成英文，否则译成中文
 const hasCJK = (t) => /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(t);
 const detectTo = (t) => (hasCJK(t) ? 'en' : 'zh');
 
-function updateDir() {
-  const t = trIn.value.trim();
-  // 方向 chip 常驻：空输入时按默认“中 → 英”显示，避免操作栏左边空一块
-  $('#tr-dir').textContent = t && detectTo(t) === 'en' ? '中 → 英' : '英 → 中';
+function updateDir(to) {
+  if (to === trTo) return;
+  const animate = trTo && !trReduced.matches;
+  stopTrMotion();
+  trTo = to;
+  const from = to === 'en' ? '中' : '英';
+  const target = to === 'en' ? '英' : '中';
+  trDir.firstElementChild.textContent = from;
+  trDir.lastElementChild.textContent = target;
+  trDir.setAttribute('aria-label', from + '译' + target + '，切换翻译方向');
+  if (animate) {
+    trTurn = trDir.querySelector('svg').animate(
+      [{ transform: 'rotate(-180deg)' }, { transform: 'rotate(0deg)' }],
+      { duration: 200, easing: EASE_OUT });
+  }
 }
 
-$('#tr-go').addEventListener('click', () => translate(detectTo(trIn.value)));
-trIn.addEventListener('input', updateDir);
+trDir.addEventListener('click', () => {
+  updateDir(trTo === 'zh' ? 'en' : 'zh');
+  trManual = trTo !== detectTo(trIn.value);
+});
+$('#tr-go').addEventListener('click', translate);
+trIn.addEventListener('input', () => {
+  trDeliver = false;
+  trFlight?.cancel();
+  if (!trIn.value.trim()) trManual = false;
+  if (!trManual) updateDir(detectTo(trIn.value));
+});
 
 // 输入框随内容长高（上限见 CSS max-height）
 function growTr() {
@@ -287,14 +367,14 @@ $('#tr-save').addEventListener('click', saveTrSettings);
 trIn.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
     e.preventDefault();
-    translate(detectTo(trIn.value));
+    translate();
   }
 });
 
 // 不做整块点击复制：拖选文字与复制按钮互不干扰
 $('#tr-copy').addEventListener('click', (e) => {
   e.stopPropagation();
-  copyText(trBuffer, 0, e.currentTarget, '');
+  copyText(trText.data, 0, e.currentTarget, '');
 });
 
 const jsIn = $('#js-in');
@@ -303,6 +383,66 @@ const jsErr = $('#js-err');
 const jsPane = $('#pane-json');
 
 let doc = null;
+
+// 括号反馈只在解析成功/失败时播放一次：成功合拢根括号并展开子级，
+// 失败让根括号错位。只动根节点三处元素，大 JSON 不逐节点建动画。
+const jsReduced = matchMedia('(prefers-reduced-motion: reduce)');
+const jsMotion = new Set();
+let jsRootOpen = null;
+let jsRootClose = null;
+let jsRootKids = null;
+
+function stopJsonMotion() {
+  for (const animation of jsMotion) animation.cancel();
+  jsMotion.clear();
+}
+
+function playJson(el, frames, options) {
+  if (!el) return null;
+  const animation = el.animate(frames, options);
+  jsMotion.add(animation);
+  animation.onfinish = () => jsMotion.delete(animation);
+  return animation;
+}
+
+document.addEventListener('visibilitychange', stopJsonMotion);
+jsReduced.addEventListener('change', stopJsonMotion);
+
+function playJsonOpen() {
+  if (jsReduced.matches || current !== 'json' || document.hidden) return;
+  stopJsonMotion();
+  if (jsRootOpen && jsRootClose) {
+    playJson(jsRootOpen, [{ transform: 'translateX(-8px)' }, { transform: 'none' }], { duration: 280, easing: EASE_OUT });
+    playJson(jsRootClose, [{ transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 280, easing: EASE_OUT });
+    if (jsRootKids) {
+      playJson(jsRootKids, [{ opacity: .5, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 200, delay: 80, easing: EASE_OUT, fill: 'backwards' });
+    }
+  } else if (jsRootOpen) {
+    // 空容器 {} / [] 只有一个合并括号跨度，横向收拢代替左右合拢
+    playJson(jsRootOpen, [{ transform: 'scaleX(.72)' }, { transform: 'none' }], { duration: 240, easing: EASE_OUT });
+  } else {
+    playJson(jsOut, [{ opacity: .55 }, { opacity: 1 }], { duration: 200, easing: EASE_OUT });
+  }
+}
+
+function playJsonError() {
+  if (jsReduced.matches || current !== 'json' || document.hidden) return;
+  stopJsonMotion();
+  const frames = (x) => [
+    { transform: 'translateX(0px)' },
+    { transform: `translateX(${x}px)`, offset: .4 },
+    { transform: 'translateX(0px)' },
+  ];
+  if (jsRootOpen && jsRootClose && jsRootOpen.isConnected) {
+    playJson(jsRootOpen, frames(3), { duration: 160, easing: 'ease-out' });
+    playJson(jsRootClose, frames(-3), { duration: 160, easing: 'ease-out' });
+  } else if (jsRootOpen && jsRootOpen.isConnected) {
+    playJson(jsRootOpen, frames(3), { duration: 160, easing: 'ease-out' });
+  } else if (!jsIn.hidden) {
+    playJson(jsIn, frames(3), { duration: 160, easing: 'ease-out' });
+  }
+}
 
 const span = (cls, text) => {
   const el = document.createElement('span');
@@ -325,6 +465,10 @@ function setErr(msg) {
 }
 
 function render() {
+  stopJsonMotion();
+  jsRootOpen = null;
+  jsRootClose = null;
+  jsRootKids = null;
   jsOut.innerHTML = '';
   jsPane.classList.toggle('is-empty', doc === null && !jsIn.value.trim());
   if (doc === null) {
@@ -334,13 +478,14 @@ function render() {
   }
   jsIn.hidden = true;
   jsOut.hidden = false;
-  jsOut.append(renderNode(doc, null, (nv) => { doc = nv; }, null));
+  jsOut.append(renderNode(doc, null, (nv) => { doc = nv; }, null, true));
 }
 
 function setDoc(v) {
   doc = v;
   setErr('');
   render();
+  playJsonOpen();
 }
 
 // 行内编辑：回车或失焦提交，Esc 取消。onCommit 返回 false 表示拒绝，输入框留在原地标红。
@@ -392,7 +537,7 @@ function editKey(el, key, rename) {
   });
 }
 
-function renderNode(v, key, write, rename) {
+function renderNode(v, key, write, rename, root = false) {
   const box = document.createElement('div');
   box.className = 'jv';
   const line = document.createElement('div');
@@ -424,12 +569,15 @@ function renderNode(v, key, write, rename) {
     line.append(caret);
     const keyEl = key !== null ? keySpan() : null;
     if (keyEl) line.append(keyEl, span('jp', ': '));
-    line.append(span('jp', entries.length === 0 ? open + close : open));
+    const openSpan = span('jp', entries.length === 0 ? open + close : open);
+    if (root) { openSpan.classList.add('jroot-open'); jsRootOpen = openSpan; }
+    line.append(openSpan);
     box.append(line);
     if (entries.length === 0) return box;
 
     const kids = document.createElement('div');
     kids.className = 'jkids';
+    if (root) { kids.classList.add('jroot-kids'); jsRootKids = kids; }
     entries.forEach(([k, x]) => {
       const childWrite = (nv) => { v[k] = nv; };
       let childRename = null;
@@ -449,7 +597,9 @@ function renderNode(v, key, write, rename) {
 
     const tail = document.createElement('div');
     tail.className = 'jl jclose';
-    tail.append(span('jp', close));
+    const closeSpan = span('jp', close);
+    if (root) { closeSpan.classList.add('jroot-close'); jsRootClose = closeSpan; }
+    tail.append(closeSpan);
     box.append(tail);
 
     // 折叠：高度过渡 + 箭头弹簧旋转；整行都能点
@@ -460,6 +610,7 @@ function renderNode(v, key, write, rename) {
     let kidsAnim = null;
     const toggle = () => {
       clearTimeout(clickTimer);
+      stopJsonMotion();
       if (kidsAnim) { kidsAnim.cancel(); kidsAnim = null; }
       collapsedBefore = box.classList.contains('collapsed');
       lastToggleAt = performance.now();
@@ -535,10 +686,12 @@ function commitEntry() {
     jsIn.value = '';
   } catch (e) {
     setErr(e.message.replace(/ in JSON at .*$/, ''));
+    playJsonError();
   }
 }
 
 jsIn.addEventListener('input', () => {
+  stopJsonMotion();
   jsPane.classList.toggle('is-empty', doc === null && !jsIn.value.trim());
 });
 jsIn.addEventListener('paste', () => setTimeout(commitEntry, 0));
@@ -553,7 +706,7 @@ jsPane.addEventListener('paste', (e) => {
   if (!text) return;
   e.preventDefault();
   try { setDoc(JSON.parse(text)); flash('已替换'); }
-  catch { flash('剪贴板不是合法 JSON', true); }
+  catch { flash('剪贴板不是合法 JSON', true); playJsonError(); }
 });
 
 const sortKeys = (v) => {
@@ -674,7 +827,7 @@ function regenPassword(animate = true, short = false) {
     // 完整版时长跟着长度走：6 位 500ms、20 位 600ms、64 位 1200ms，约每帧出一个字
     const dur = Math.min(1200, Math.max(500, pw.length * 30));
     scrambleText(pwOut, pw, short ? 160 : dur);
-    playGuy(short, dur);
+    playGuy(short, short ? 160 : dur);
   } else {
     scrambleSeq++; // 丢弃可能还在跑的解码循环
     pwOut.style.minHeight = '';
@@ -685,11 +838,27 @@ function regenPassword(animate = true, short = false) {
   }
 }
 
-// 密码页打字员：敲键和 scrambleText 同时开始，密码本身已先生成
-// 每次播放先取消上一轮，不排队、不叠实例、不留 timer；结束帧回到静态
+// ── 密码页打字员 ──
+// 密码先生成，人物动画只是表现层。手落点、键帽下压、身体前倾共用一条时间轴：
+// 一次敲击是一个事件，不是几个各自循环的动画，所以手和键帽不会错拍。
 const pwGuy = $('#pw-guy');
 let guyAnims = [];
 let guyAt = -Infinity; // 首次点击不算连点
+
+// 把 { t, tr, o, fl, e } 列表折算成关键帧；offset 单调递增，挤在一起的关键帧自动丢掉
+function guyFrames(dur, list) {
+  const out = [];
+  for (const k of list) {
+    const offset = Math.min(1, Math.max(0, k.t / dur));
+    if (out.length && offset <= out[out.length - 1].offset) continue;
+    const f = { offset, easing: k.e || 'linear' };
+    if (k.tr !== undefined) f.transform = k.tr;
+    if (k.o !== undefined) f.opacity = k.o;
+    if (k.fl !== undefined) f.filter = k.fl;
+    out.push(f);
+  }
+  return out;
+}
 
 function playGuy(short = false, dur = 500) {
   guyAnims.forEach((a) => a.cancel());
@@ -699,60 +868,79 @@ function playGuy(short = false, dur = 500) {
   const rapid = now - guyAt < 700; // 短时间连点：多两滴汗，不加时长
   guyAt = now;
   const one = (sel) => pwGuy.querySelector(sel);
-  const play = (el, frames, opt) => { if (el) guyAnims.push(el.animate(frames, opt)); };
-  // 手臂绕肩关节敲、键帽上跳一下
-  const tap = (el, deg, delay, dur, count) => play(el, [
-    { transform: 'rotate(0deg)' },
-    { transform: `rotate(${deg}deg)`, offset: .45 },
-    { transform: 'rotate(0deg)' },
-  ], { duration: dur, delay, iterations: count, easing: 'ease-in-out' });
-  const bob = (el, delay, dur, count) => play(el, [
-    { transform: 'none' },
-    { transform: 'translateY(-1.6px)', offset: .5 },
-    { transform: 'none' },
-  ], { duration: dur, delay, iterations: count, easing: 'ease-in-out' });
+  const run = (el, list) => {
+    if (el) guyAnims.push(el.animate(guyFrames(dur, list), { duration: dur, easing: 'linear' }));
+  };
 
-  play(one('.guy-body'), [
-    { transform: 'none' },
-    { transform: 'translateY(1.5px) rotate(-1.6deg)', offset: .18 },
-    { transform: 'translateY(1.5px) rotate(-1.6deg)', offset: .88 },
-    { transform: 'none' },
-  ], { duration: short ? 160 : dur, easing: 'ease-in-out' });
-
-  const arms = pwGuy.querySelectorAll('.guy-arm');
-  const keys = pwGuy.querySelectorAll('.guy-key');
-  if (short) {
-    tap(arms[0], -15, 0, 60, 2);
-    tap(arms[1], 15, 24, 60, 2);
-    bob(keys[0], 0, 60, 2);
-    bob(keys[1], 24, 60, 2);
-    return;
+  // 敲击表：左右手交替，间隔带 ±20% 抖动，避免变成节拍器
+  const intro = short ? 30 : 70;
+  const tail = short ? 45 : 120;
+  const span = Math.max(50, dur - intro - tail);
+  const count = Math.max(2, Math.round(span / (short ? 42 : 36)));
+  const gap = span / count;
+  const taps = [];
+  for (let i = 0; i < count; i++) {
+    taps.push({ t: intro + i * gap + (i ? (Math.random() - .5) * gap * .4 : 0), side: i % 2 });
   }
+  const bySide = (side) => taps.filter((tp) => tp.side === side);
 
-  // 敲击次数跟着时长走，最后一个键和最后一个字同时收尾
-  const taps = Math.max(4, Math.round((dur - 160) / 85));
-  tap(arms[0], -18, 60, 85, taps);
-  tap(arms[1], 18, 102, 85, taps - 1);
-  bob(keys[0], 60, 85, taps);
-  bob(keys[1], 102, 85, taps - 1);
-  bob(one('.guy-head'), 60, 100, taps);
-  // 收尾：单手敲 Return
-  play(keys[2], [
-    { transform: 'none' },
-    { transform: 'translateY(2px)', offset: .4 },
-    { transform: 'none' },
-  ], { duration: 90, delay: dur - 100, easing: 'ease-out' });
-  [...pwGuy.querySelectorAll('.guy-fly')].forEach((el, i) => play(el, [
-    { opacity: 0, transform: 'none' },
-    { opacity: .9, transform: 'translateY(-2.5px)', offset: .45 },
-    { opacity: 0, transform: 'translateY(-5px)' },
-  ], { duration: 150, delay: Math.round(dur * (0.22 + i * 0.14)), easing: 'ease-out' }));
+  // 手臂：绕肩关节拉伸（不是平移），肩永远连着身体，手才够得着键
+  const armTrack = (side, deg) => {
+    const list = [{ t: 0, tr: 'none' }];
+    const mine = bySide(side);
+    mine.forEach((tp, i) => {
+      const ret = !short && side === 1 && i === mine.length - 1;
+      const down = ret ? 'scaleY(1.15) rotate(-9deg)' : `scaleY(1.13) rotate(${deg}deg)`;
+      const hold = ret ? down : `scaleY(1.1) rotate(${deg * .7}deg)`;
+      list.push({ t: tp.t - 20, tr: 'none', e: 'ease-in' });
+      list.push({ t: tp.t, tr: down, e: 'linear' });
+      list.push({ t: tp.t + 18, tr: hold, e: 'ease-out' });
+      list.push({ t: tp.t + 52, tr: 'none' });
+    });
+    list.push({ t: dur, tr: 'none' });
+    return list;
+  };
+  run(one('.guy-arm-l'), armTrack(0, -5));
+  run(one('.guy-arm-r'), armTrack(1, 5));
+
+  // 键帽：和手同一时刻下压，抬起后亮一下（filter 提亮，跟主题色无关）
+  const keyTrack = (side) => {
+    const list = [{ t: 0, tr: 'none', fl: 'brightness(1)' }];
+    bySide(side).forEach((tp) => {
+      list.push({ t: tp.t - 16, tr: 'none', fl: 'brightness(1)', e: 'ease-in' });
+      list.push({ t: tp.t + 2, tr: 'translateY(1.6px)', fl: 'brightness(1)', e: 'linear' });
+      list.push({ t: tp.t + 36, tr: 'translateY(1.6px)', fl: 'brightness(1.2)', e: 'ease-out' });
+      list.push({ t: tp.t + 62, tr: 'none', fl: 'brightness(2.8)', e: 'ease-out' });
+      list.push({ t: tp.t + 120, tr: 'none', fl: 'brightness(1.25)', e: 'ease-out' });
+      list.push({ t: tp.t + 190, tr: 'none', fl: 'brightness(1)' });
+    });
+    list.push({ t: dur, tr: 'none', fl: 'brightness(1)' });
+    return list;
+  };
+  run(one('.guy-key'), keyTrack(0));
+  run(one('.guy-key-r'), keyTrack(1));
+
+  // 身体前倾、头晚 30ms 跟着低，收尾一起挺回来
+  run(one('.guy-body'), [
+    { t: 0, tr: 'none', e: 'ease-in-out' },
+    { t: intro, tr: 'translateY(1.6px) rotate(-1.2deg)' },
+    { t: dur - tail, tr: 'translateY(1.6px) rotate(-1.2deg)', e: 'ease-out' },
+    { t: dur, tr: 'none' },
+  ]);
+  run(one('.guy-head'), [
+    { t: 0, tr: 'none', e: 'ease-in-out' },
+    { t: intro + 30, tr: 'translateY(.8px) rotate(-.8deg)' },
+    { t: dur - tail, tr: 'translateY(.8px) rotate(-.8deg)', e: 'ease-out' },
+    { t: dur, tr: 'none' },
+  ]);
+
+  // 连点才出汗：两滴先后落下
   if (rapid) {
-    [...pwGuy.querySelectorAll('.guy-sweat')].forEach((el, i) => play(el, [
-      { opacity: 0, transform: 'translateY(-2px)' },
-      { opacity: .9, transform: 'none', offset: .3 },
-      { opacity: 0, transform: 'translateY(4px)' },
-    ], { duration: 300, delay: Math.round(dur * 0.18) + i * Math.round(dur * 0.12), easing: 'ease-out' }));
+    run(one('.guy-sweat'), [
+      { t: 0, tr: 'translateY(-2px)', o: 0 },
+      { t: Math.round(dur * .22), tr: 'none', o: .9, e: 'ease-out' },
+      { t: Math.round(dur * .78), tr: 'translateY(4px)', o: 0, e: 'ease-in' },
+    ]);
   }
 }
 
@@ -873,17 +1061,52 @@ function fmtNumber(n) {
 
 const calcIn = $('#calc-in');
 const calcOut = $('#calc-out');
+const calcEq = $('#calc-eq');
+const calcEqLines = [...calcEq.querySelectorAll('i')];
+const calcVal = $('#calc-val');
 const calcHist = $('#calc-hist');
 const history = [];
 
 let lastResult = null;
 
+// 回车收尾链：等号两道横线依次画出（130ms）→ 结果弹起 → 新历史行展开。
+// 全部登记在 calcMotion，输入/切页/隐藏即取消，不叠加。
+const calcReduced = matchMedia('(prefers-reduced-motion: reduce)');
+const calcMotion = new Set();
+
+function trackCalc(animation) {
+  calcMotion.add(animation);
+  animation.onfinish = () => calcMotion.delete(animation);
+  return animation;
+}
+
+function stopCalcMotion() {
+  for (const animation of calcMotion) animation.cancel();
+  calcMotion.clear();
+}
+
+function playCalc(el, frames, options) {
+  return trackCalc(el.animate(frames, options));
+}
+
+document.addEventListener('visibilitychange', stopCalcMotion);
+calcReduced.addEventListener('change', stopCalcMotion);
+
+function playCalcEq() {
+  if (calcReduced.matches || current !== 'calc' || document.hidden) return;
+  calcEqLines.forEach((line, idx) => {
+    playCalc(line, [{ transform: 'scaleX(0)', opacity: .3 }, { transform: 'scaleX(1)', opacity: 1 }],
+      { duration: 70, delay: idx * 60, easing: EASE_OUT, fill: 'backwards' });
+  });
+}
+
 function showResult(text, cls) {
   calcOut.className = cls;
-  calcOut.textContent = text;
+  calcVal.textContent = text;
 }
 
 function updateCalc() {
+  stopCalcMotion();
   const raw = calcIn.value;
   if (!raw.trim()) {
     lastResult = '';
@@ -896,8 +1119,8 @@ function updateCalc() {
     if (shown === lastResult) return;
     lastResult = shown;
     showResult(shown, 'calc-out' + (shown.length > 12 ? ' long' : ''));
-    if (!REDUCED) {
-      calcOut.animate(
+    if (!calcReduced.matches) {
+      playCalc(calcOut,
         [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
         { duration: 220, easing: EASE_OUT },
       );
@@ -910,6 +1133,7 @@ function updateCalc() {
 
 calcOut.addEventListener('click', () => {
   if (calcOut.classList.contains('empty') || calcOut.classList.contains('error')) return;
+  stopCalcMotion();
   copyText(calcOut.textContent);
 });
 
@@ -918,14 +1142,23 @@ function commitCalc() {
     const v = calc(calcIn.value);
     if (v === null) return;
     const shown = fmtNumber(v);
+    const expr = calcIn.value.trim();
     copyText(shown);
-    history.unshift({ expr: calcIn.value.trim(), val: shown });
-    if (history.length > 30) history.pop();
-    renderHistory(true);
-    if (!REDUCED) {
-      calcOut.animate([{ transform: 'scale(1.07)' }, { transform: 'scale(1)' }], { duration: 300, easing: EASE_SPRING });
+    stopCalcMotion();
+    // 连续回车算同一条：只复制与重播等号，不重复记历史
+    if (!(history[0] && history[0].expr === expr && history[0].val === shown)) {
+      history.unshift({ expr, val: shown });
+      if (history.length > 30) history.pop();
+      renderHistory(true);
     }
-  } catch { /* 出错时回车不做事 */ }
+    playCalcEq();
+    if (!calcReduced.matches) {
+      playCalc(calcOut, [{ transform: 'scale(1.07)' }, { transform: 'scale(1)' }],
+        { duration: 300, delay: 110, easing: EASE_SPRING });
+    }
+  } catch {
+    stopCalcMotion(); /* 出错时回车不做事，也不补播等号 */
+  }
 }
 
 function renderHistory(animate = false) {
@@ -944,9 +1177,10 @@ function renderHistory(animate = false) {
     b.title = '点击复制结果';
     b.addEventListener('click', (e) => {
       e.stopPropagation();
+      stopCalcMotion();
       copySilent(h.val);
-      // 行内自己给反馈：轻弹一下，不弹 toast
-      if (!REDUCED) b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 220, easing: EASE_SPRING });
+      // 行内自己给反馈：轻弹一下，不弹 toast；先停掉等号收尾链，不与之并发
+      if (!calcReduced.matches) b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 220, easing: EASE_SPRING });
     });
     row.append(a, b);
     row.addEventListener('click', () => {
@@ -957,12 +1191,13 @@ function renderHistory(animate = false) {
     calcHist.append(row);
     rows.push(row);
   });
-  // 新行从顶部撑开
-  if (animate && rows[0] && !REDUCED) {
+  // 新行从顶部撑开；等号画完后才落位（延迟 170ms，接在结果弹起之后）
+  if (animate && rows[0] && !calcReduced.matches) {
     const row = rows[0];
     const h = row.scrollHeight;
     row.style.overflow = 'hidden';
-    row.animate([{ height: '0px', opacity: 0, transform: 'translateY(-10px)' }, { height: h + 'px', opacity: 1, transform: 'none' }], { duration: 260, easing: EASE_OUT })
+    trackCalc(row.animate([{ height: '0px', opacity: 0, transform: 'translateY(-10px)' }, { height: h + 'px', opacity: 1, transform: 'none' }],
+      { duration: 260, delay: 170, easing: EASE_OUT, fill: 'backwards' }))
       .finished.then(() => { row.style.height = ''; row.style.overflow = ''; }, () => { row.style.height = ''; row.style.overflow = ''; });
   }
 }
@@ -976,7 +1211,12 @@ const ocrOut = $('#ocr-out');
 const ocrPane = $('#pane-ocr');
 const ocrImg = $('#ocr-img');
 const ocrStage = $('#ocr-img-wrap');
-
+const ocrScan = $('#ocr-scan');
+const ocrMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// 原生只回传文字，不带任务 ID。并发请求共用一个扫描层。
+let ocrPending = 0;
+let ocrOpen = true;
+let ocrSweep, ocrFade, ocrReveal;
 let ocrT0 = 0;
 let zScale = 1, zTx = 0, zTy = 0, zFit = 1;
 
@@ -985,9 +1225,57 @@ function syncOcrEmpty() {
   ocrPane.classList.toggle('is-empty', ocrImg.hidden && !ocrOut.value.trim());
 }
 
+function ocrVisible() {
+  return current === 'ocr' && ocrOpen && !document.hidden;
+}
+
+function syncOcrScan() {
+  if (ocrFade) {
+    ocrFade.onfinish = null;
+    ocrFade.cancel();
+  }
+  ocrSweep?.cancel();
+  ocrReveal?.cancel();
+  ocrScan.hidden = !ocrPending || !ocrVisible() || ocrImg.hidden || !ocrImg.complete || !ocrImg.naturalWidth;
+  if (ocrScan.hidden || ocrMotion.matches) return;
+  ocrSweep = ocrScan.firstElementChild.animate(
+    [{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }],
+    { duration: 800, iterations: Infinity });
+}
+
+function finishOcr(text) {
+  if (ocrPending) ocrPending--;
+  ocrOut.value = text;
+  syncOcrEmpty();
+  if (text) copyText(text);
+  if (ocrPending) return;
+  const secs = ocrT0 ? ` · ${((performance.now() - ocrT0) / 1000).toFixed(2)}s` : '';
+  $('#ocr-hint').textContent = (text ? `识别到 ${text.length} 字` : '没识别到文字') + secs;
+  if (!ocrVisible()) return;
+  if (!ocrScan.hidden) {
+    ocrSweep?.pause();
+    ocrFade = ocrScan.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' });
+    ocrFade.onfinish = () => {
+      ocrScan.hidden = true;
+      ocrSweep?.cancel();
+      ocrFade.cancel();
+    };
+  }
+  if (text) ocrReveal = ocrOut.animate([{ opacity: .78 }, { opacity: 1 }], { duration: 160, easing: EASE_OUT });
+}
+
+document.addEventListener('visibilitychange', syncOcrScan);
+ocrMotion.addEventListener('change', syncOcrScan);
+ocrImg.onload = () => { ocrFit(); syncOcrScan(); };
+ocrImg.onerror = syncOcrScan;
+
 // ── 左图：整图铺满作为最小缩放，滚轮以光标为锚放大，拖动平移 ──
 function zApply() {
   ocrImg.style.transform = `translate(${zTx}px, ${zTy}px) scale(${zScale})`;
+  // 只扫图片与视口的交集，缩放不改变线宽，平移不重启动画。
+  const right = zTx + ocrImg.naturalWidth * zScale;
+  const bottom = zTy + ocrImg.naturalHeight * zScale;
+  ocrScan.style.inset = `${Math.max(0, zTy)}px max(0px, 100% - ${right}px) max(0px, 100% - ${bottom}px) ${Math.max(0, zTx)}px`;
 }
 
 function ocrFit() {
@@ -1030,9 +1318,10 @@ function ocrFromFile(file) {
     syncOcrEmpty();
     $('#ocr-hint').textContent = '识别中…';
     ocrT0 = performance.now();
-    send('ocr', { image: b64 });
-    if (ocrImg.complete && ocrImg.naturalWidth) requestAnimationFrame(ocrFit);
-    else ocrImg.onload = () => requestAnimationFrame(ocrFit);
+    if (send('ocr', { image: b64 })) ocrPending++;
+    else $('#ocr-hint').textContent = '识别不可用';
+    ocrRefit();
+    syncOcrScan();
   };
   reader.readAsDataURL(file);
 }
@@ -1205,7 +1494,24 @@ function renderDiff(rows) {
   $('#df-stat').textContent = `+${ins} −${del}`;
 }
 
+const dfMotion = new Set();
+const dfReduced = matchMedia('(prefers-reduced-motion: reduce)');
+function stopDiffMotion() {
+  for (const animation of dfMotion) animation.cancel();
+  dfMotion.clear();
+}
+
+function animateDiff(el, frames, duration) {
+  const animation = el.animate(frames, { duration });
+  dfMotion.add(animation);
+  animation.onfinish = () => dfMotion.delete(animation);
+}
+
+document.addEventListener('visibilitychange', stopDiffMotion);
+dfReduced.addEventListener('change', stopDiffMotion);
+
 function setDiffView(result) {
+  stopDiffMotion();
   $('#df-inputs').hidden = result;
   $('#df-view').hidden = !result;
   $('#df-back').hidden = !result;
@@ -1216,9 +1522,21 @@ function setDiffView(result) {
   if (result) {
     dfColA.scrollTop = 0;
     dfColB.scrollTop = 0;
+    if (dfReduced.matches) return;
+    // 只让首屏变更行同时对齐，长文本也不为屏外行创建动画。
+    const visible = Math.ceil(dfColA.clientHeight / 22);
+    for (const col of [dfColA, dfColB]) {
+      const start = col === dfColA ? 'inset(0 6px 0 0)' : 'inset(0 0 0 6px)';
+      for (let i = 0; i < visible && i < col.childElementCount; i++) {
+        const row = col.children[i];
+        if (row.matches('.del, .ins')) {
+          animateDiff(row, [{ opacity: .65, clipPath: start }, { opacity: 1, clipPath: 'inset(0)' }], 180);
+        }
+      }
+    }
   } else {
     $('#df-clip').hidden = true;
-    setTimeout(() => dfA.focus(), 30);
+    dfLastInput.focus({ preventScroll: true });
   }
 }
 
@@ -1246,11 +1564,34 @@ for (const c of [dfColA, dfColB]) {
 
 $('#df-go').addEventListener('click', runDiff);
 $('#df-back').addEventListener('click', () => setDiffView(false));
+let dfLastInput = dfA;
 $('#df-swap').addEventListener('click', () => {
-  const t = dfA.value;
-  dfA.value = dfB.value;
-  dfB.value = t;
-  dfA.focus();
+  stopDiffMotion();
+  const inputs = [dfA, dfB];
+  const states = [dfB, dfA].map((el) => ({
+    value: el.value, placeholder: el.placeholder,
+    selection: [el.selectionStart, el.selectionEnd, el.selectionDirection],
+    top: el.scrollTop, left: el.scrollLeft,
+  }));
+  const target = dfLastInput === dfA ? dfB : dfA;
+  inputs.forEach((el, i) => {
+    const state = states[i];
+    el.value = state.value;
+    el.placeholder = state.placeholder;
+    el.setSelectionRange(...state.selection);
+  });
+  target.focus({ preventScroll: true });
+  inputs.forEach((el, i) => {
+    el.scrollTop = states[i].top;
+    el.scrollLeft = states[i].left;
+    if (dfReduced.matches) return;
+    // 上下内边距之和不变，只错开文字和占位符，边框与换行宽度不动。
+    animateDiff(el, [
+      { opacity: .9, easing: 'ease-out' },
+      { opacity: .48, paddingTop: i ? '3px' : '15px', paddingBottom: i ? '15px' : '3px', offset: .28, easing: EASE_OUT },
+      { opacity: 1 },
+    ], 220);
+  });
 });
 $('#df-copy').addEventListener('click', (e) => {
   // 统一 diff 文本：相同行两个空格、删行 -、增行 +
@@ -1262,6 +1603,8 @@ $('#df-copy').addEventListener('click', (e) => {
   copyText(text, 0, e.currentTarget);
 });
 for (const el of [dfA, dfB]) {
+  el.addEventListener('focus', () => { dfLastInput = el; });
+  el.addEventListener('input', stopDiffMotion);
   el.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runDiff(); }
   });
@@ -1270,17 +1613,14 @@ for (const el of [dfA, dfB]) {
 window.nd = {
   emit(ev) {
     if (ev.e === 'delta') {
-      trBuffer += ev.t;
-      trOut.textContent = trBuffer;
-      trOut.scrollTop = trOut.scrollHeight;
-      $('#tr-copy').hidden = false;
+      appendTranslation(ev.t);
     } else if (ev.e === 'done') {
-      setTrBusy(false);
-      if (trBuffer) flash('完成');
+      finishTranslation();
     } else if (ev.e === 'error') {
+      if (!trBusy) return;
+      stopTrMotion();
       setTrBusy(false);
       trOut.textContent = '';
-      trOut.innerHTML = '';
       $('#tr-copy').hidden = true;
       const span = document.createElement('span');
       span.className = 'ghost';
@@ -1288,18 +1628,21 @@ window.nd = {
       span.style.color = 'var(--warn)';
       trOut.append(span);
     } else if (ev.e === 'ocr') {
-      const text = ev.t || '';
-      ocrOut.value = text;
-      syncOcrEmpty();
-      const secs = ocrT0 ? ` · ${((performance.now() - ocrT0) / 1000).toFixed(2)}s` : '';
-      $('#ocr-hint').textContent = (text ? `识别到 ${text.length} 字` : '没识别到文字') + secs;
-      if (text) copyText(text);
+      finishOcr(ev.t || '');
     } else if (ev.e === 'key') {
       trState.textContent = ev.saved ? 'key 已设置' : 'key 未设置';
       trState.classList.toggle('warn', !ev.saved);
     }
   },
   onExpand(open) {
+    if (!open) {
+      stopTrMotion();
+      stopDiffMotion();
+      stopJsonMotion();
+      stopCalcMotion();
+    }
+    ocrOpen = open;
+    syncOcrScan();
     if (open) focusCurrent();
   },
   // 原生每 2s 推一次本进程常驻内存（字节）
@@ -1312,7 +1655,7 @@ window.nd = {
 
 loadTrSettings();
 updateCalc();
-updateDir();
+updateDir(detectTo(trIn.value));
 growTr();
 applyDefaultLen(localStorage.getItem(PW_LEN_KEY));
 regenPassword(false);

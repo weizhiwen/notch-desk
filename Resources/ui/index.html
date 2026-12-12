@@ -46,13 +46,20 @@
     <!-- 翻译 -->
     <section class="pane active" id="pane-translate">
       <div class="bar">
-        <span class="chip" id="tr-dir">英 → 中</span>
+        <button class="chip" id="tr-dir" type="button" title="切换翻译方向">
+          <span>英</span>
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 5h12l-3-3"/><path d="M14 11H2l3 3" opacity=".55"/>
+          </svg>
+          <span>中</span>
+        </button>
         <span class="spacer"></span>
         <button class="btn primary" id="tr-go">翻译 <kbd>⌘↵</kbd></button>
       </div>
 
       <textarea id="tr-in" rows="2" placeholder="粘贴原文，⌘↵ 翻译" spellcheck="false"></textarea>
       <div class="out-wrap">
+        <span id="tr-arrival" aria-hidden="true"></span>
         <div class="out" id="tr-out"><span class="ghost">译文会出现在这里</span></div>
         <button class="copy" id="tr-copy" hidden>复制</button>
       </div>
@@ -87,27 +94,24 @@
         <!-- 打字员：卡片下方的装饰线稿，敲键动画由 app.js 用 WAAPI 驱动 -->
         <div class="pw-guy" id="pw-guy" aria-hidden="true">
           <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <!-- 键盘先画，手臂压在上层，看起来才是「手落在键上」 -->
+            <g class="guy-deck">
+              <rect x="10.5" y="34.4" width="27" height="5.6" rx="1.5"/>
+              <g class="guy-keys" stroke-width="1.3">
+                <path class="guy-key" d="M12.5 37.3h6"/>
+                <path class="guy-key guy-key-r" d="M29.5 37.3h6"/>
+              </g>
+            </g>
             <g class="guy-body">
-              <circle class="guy-head" cx="24" cy="12.5" r="5"/>
-              <path d="M24 17.5v9"/>
+              <circle class="guy-head" cx="24" cy="12.3" r="5.1"/>
+              <path d="M24 16.6v9"/>
               <path d="M17.6 21.4q6.4-3.2 12.8 0"/>
-              <g class="guy-arm guy-arm-l"><path d="M17.4 21.6 13 31"/></g>
-              <g class="guy-arm guy-arm-r"><path d="M30.6 21.6 35 31"/></g>
-            </g>
-            <rect x="10.5" y="33.5" width="27" height="7" rx="1.8"/>
-            <g class="guy-keys" stroke-width="1.3">
-              <path class="guy-key" d="M14.5 37h4"/>
-              <path class="guy-key" d="M21 37h4"/>
-              <path class="guy-key guy-ret" d="M28 37h5"/>
-            </g>
-            <g class="guy-fly" stroke-width="1.4">
-              <path d="M14.5 30.5 13 28.5"/>
-              <path d="M24 29.5v-2.4"/>
-              <path d="M33.5 30.5 35 28.5"/>
+              <g class="guy-arm guy-arm-l"><path d="M18 21.8 15.5 35.2"/></g>
+              <g class="guy-arm guy-arm-r"><path d="M30 21.8 32.5 35.2"/></g>
             </g>
             <g class="guy-sweat" fill="currentColor" stroke="none">
-              <path d="M31.6 6.6c1 1.4 1.3 2.3.6 2.9-.6.5-1.5.2-1.8-.6-.3-.8.3-1.5 1.2-2.3z"/>
-              <path d="M35.4 11c1 1.4 1.3 2.3.6 2.9-.6.5-1.5.2-1.8-.6-.3-.8.3-1.5 1.2-2.3z"/>
+              <path d="M29.6 7.2c1 1.4 1.3 2.3.6 2.9-.6.5-1.5.2-1.8-.6-.3-.8.3-1.5 1.2-2.3z"/>
+              <path d="M31.2 11.8c1 1.4 1.3 2.3.6 2.9-.6.5-1.5.2-1.8-.6-.3-.8.3-1.5 1.2-2.3z"/>
             </g>
           </svg>
         </div>
@@ -131,7 +135,7 @@
     <!-- 计算器 -->
     <section class="pane" id="pane-calc">
       <input class="calc-in" id="calc-in" placeholder="1 + 2 * 3" spellcheck="false" autocomplete="off">
-      <div class="calc-out" id="calc-out"></div>
+      <div class="calc-out" id="calc-out"><span id="calc-eq" aria-hidden="true"><i></i><i></i></span><span id="calc-val"></span></div>
       <div class="hist grow" id="calc-hist"></div>
     </section>
 
@@ -151,6 +155,7 @@
         </div>
         <div class="ocr-img-wrap" id="ocr-img-wrap">
           <img id="ocr-img" alt="" hidden>
+          <span id="ocr-scan" aria-hidden="true" hidden><span></span></span>
           <span class="ocr-img-tip">滚轮缩放 · 拖动平移 · 双击复位</span>
         </div>
         <textarea id="ocr-out" placeholder=" " spellcheck="false" wrap="off"></textarea>

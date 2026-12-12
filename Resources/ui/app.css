@@ -269,6 +269,26 @@ a:focus-visible,
 .pw-field .eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
 
 /* ───────── 翻译 ───────── */
+#tr-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  transition: background .13s ease;
+}
+#tr-dir:hover { background: rgba(var(--ink), .09); }
+#tr-dir:active { background: rgba(var(--ink), .14); }
+#tr-arrival {
+  position: absolute;
+  top: -8px;
+  right: 26px;
+  font: 600 var(--fs-hint)/1 -apple-system, sans-serif;
+  color: var(--accent-text);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* 输入框随内容长高，上限约面板 40% 的可视空间 */
 #tr-in {
   width: 100%;
@@ -463,6 +483,7 @@ a:focus-visible,
 .jb { color: var(--json-bool); }
 .jz { color: var(--dim); }
 .jp { color: var(--dim); }
+.jroot-open, .jroot-close { display: inline-block; }
 .jk, .js, .jn2, .jb, .jz { cursor: text; }
 
 .jed {
@@ -484,12 +505,13 @@ a:focus-visible,
 .pw-stage .pw-card { align-self: stretch; }
 .pw-guy { flex: 0 0 auto; width: 96px; height: 96px; color: var(--dim); }
 .pw-guy svg { display: block; width: 100%; height: 100%; }
-.pw-guy > svg > rect, .guy-keys { opacity: .7; }
-/* 动画只在关节处平移/旋转，fill-box 让 origin 跟着每个图形自己的包围盒 */
+.pw-guy > svg > .guy-deck > rect, .guy-keys { opacity: .7; }
+/* 动画只动图形自己的包围盒：手臂绕肩拉伸、键帽下沉、头绕脖子轻点 */
 .guy-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.guy-head { transform-box: fill-box; transform-origin: 50% 100%; }
 .guy-arm-l { transform-box: fill-box; transform-origin: 100% 0; }
 .guy-arm-r { transform-box: fill-box; transform-origin: 0 0; }
-.guy-fly, .guy-sweat { opacity: 0; }
+.guy-sweat { opacity: 0; }
 
 .pw-card {
   /* 高度跟内容走：一行 30px 行高 + 上下 10px 内边距 + 2px 边框 = 52px，长密码自动增高 */
@@ -580,11 +602,26 @@ a:focus-visible,
   letter-spacing: -.02em;
   min-height: 44px;
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   user-select: text;
 }
+#calc-val { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 等号常驻在结果左侧（错误/空态隐藏），回车时两道横线依次重画；槽宽固定不跳位 */
+#calc-eq {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .16em;
+  width: .82em;
+  flex: 0 0 auto;
+  margin-right: .32em;
+  opacity: .45;
+}
+.calc-out.error #calc-eq, .calc-out.idle #calc-eq { display: none; }
+#calc-eq i { display: block; height: .085em; background: currentColor; border-radius: 99px; transform-origin: left center; }
 .calc-out.long { font-size: 26px; }
 .calc-out.error { font: 400 var(--fs-body)/1.6 -apple-system, sans-serif; color: var(--warn); white-space: normal; }
 .calc-out.idle { font: 400 var(--fs-body)/1.6 -apple-system, sans-serif; color: var(--dim); }
@@ -644,6 +681,27 @@ a:focus-visible,
   transform-origin: 0 0;
   user-select: none;
   -webkit-user-drag: none;
+}
+#ocr-scan {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+#ocr-scan > span {
+  position: absolute;
+  inset: 0;
+}
+#ocr-scan > span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 6px 1px var(--accent-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  #ocr-scan { box-shadow: inset 0 0 0 1px var(--accent); }
+  #ocr-scan > span { display: none; }
 }
 .ocr-img-tip {
   position: absolute;
