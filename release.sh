@@ -31,7 +31,9 @@ if ! git diff --cached --quiet; then
   git commit -q -m "release: $TAG"
 fi
 git tag -a "$TAG" -m "$TAG"
-git push --follow-tags
+# 统一走 gh 凭据的 HTTPS：本机 SSH 到 github 会被劫持到 198.18.0.148
+git -c 'url.https://github.com/.insteadOf=git@github.com:' \
+    -c 'credential.helper=!gh auth git-credential' push --follow-tags
 ./package.sh
 
 gh release create "$TAG" dist/NotchDesk-"$NEW".zip dist/NotchDesk-"$NEW".dmg \
