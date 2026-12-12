@@ -102,7 +102,7 @@ Web 层只管内容：不要自己画窗口圆角、阴影、标题栏或拖动�
 
 **设置**：tab 栏最下方的一项（`⌘,`），也可从菜单栏「设置…」进入。页面按保存边界分成两个视觉章节，不再把四个同权重字段平铺：
 
-1. **通用**：包含「外观」分段选择器（跟随系统 / 深色 / 浅色）和「密码默认长度」滑块（6–64）。这两项都是即时生效、独立保存，与模型配置的「保存」按钮无关；默认长度存 `localStorage['pw.len']`，也是密码页的初始长度。
+1. **通用**：包含「外观」分段选择器（跟随系统 / 深色 / 浅色）、「密码默认长度」滑块（6–64）和「开机自启」勾选。这几项都是即时生效、独立保存，与模型配置的「保存」按钮无关；默认长度存 `localStorage['pw.len']`，也是密码页的初始长度；开机自启走原生 `SMAppService.mainApp` 登录项，勾选态以原生回推为准（打开设置页时查一次，别用 Web 本地缓存冒充系统状态）。
 2. **翻译模型**：Base URL、模型、API Key 同属一组，不做三个彼此孤立的卡片。「保存」放在这一组内，只提交模型配置；Key 状态位于保存按钮左侧。API Key 用密码框加显隐切换，不回显明文。
 
 章节标题用 `--fs-body` 13px / 600，字段标签用 `--fs-ui` 12px，补充说明用 `--fs-hint` 11px。表单内容最大宽 640px，字段左对齐、组内间距一致；章节之间用间距建立层级，不额外堆叠卡片和粗分隔线。最小窗口下仍保持单栏，不出现横向滚动。
@@ -156,7 +156,7 @@ Web 层只管内容：不要自己画窗口圆角、阴影、标题栏或拖动�
 
 **原生 → Web**
 
-- `window.nd.emit({ e: 'delta' | 'done' | 'error' | 'ocr' | 'key', ... })`
+- `window.nd.emit({ e: 'delta' | 'done' | 'error' | 'ocr' | 'key' | 'autostart', ... })`
 - `window.nd.onExpand(bool)`
 - `window.nd.mem(bytes)`：本进程常驻内存字节数，原生 2s 一次，窗口隐藏时不推
 - 全局函数 `selectPane(name)`，name ∈ translate / json / password / calc / ocr / diff / settings
@@ -165,7 +165,7 @@ Web 层只管内容：不要自己画窗口圆角、阴影、标题栏或拖动�
 
 **Web → 原生**
 
-`window.webkit.messageHandlers.<name>.postMessage({ type, ... })`，`type` ∈ translate / cancel / copy / ocr / saveKey / keyStatus / collapse / setTheme。
+`window.webkit.messageHandlers.<name>.postMessage({ type, ... })`，`type` ∈ translate / cancel / copy / ocr / saveKey / keyStatus / collapse / setTheme / autostartStatus / setAutostart。原生回推 `nd.emit({ e: 'autostart', on, error })`；`setAutostart` 带 `{ on: bool }`，失败时 `error` 为非空文案，Web 层复选框回滚到系统实际状态并在提示区标警。
 
 `setTheme` 带 `{ mode: 'system' | 'light' | 'dark' }`：原生存 `UserDefaults` 并改窗口 `appearance`，颜色变化由 Web 自己的 `prefers-color-scheme` 接住。启动时 Web 会把 `localStorage['ui.theme']` 再发一次，所以两处状态不会跑偏。
 

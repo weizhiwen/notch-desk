@@ -191,7 +191,7 @@
       </div>
     </section>
 
-    <!-- 设置：两个章节——通用（外观、密码默认长度，即时生效）与翻译模型（保存提交） -->
+    <!-- 设置：两个章节——通用（外观、密码默认长度、开机自启，即时生效）与翻译模型（保存提交） -->
     <section class="pane" id="pane-settings">
       <div class="grow settings">
         <section class="sect">
@@ -208,7 +208,10 @@
             <label for="pw-def">密码默认长度 <b id="pw-defv">20</b></label>
             <input type="range" class="range" id="pw-def" min="6" max="64" value="20">
           </div>
-          <span class="hint">以上两项都是即改即生效，不需要保存</span>
+          <div class="checks">
+            <label><input type="checkbox" id="autostart">开机自启</label>
+          </div>
+          <span class="hint" id="autostart-hint">以上几项都是即改即生效，不需要保存</span>
         </section>
 
         <section class="sect">

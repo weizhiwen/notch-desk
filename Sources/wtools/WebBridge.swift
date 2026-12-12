@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import WebKit
 
 /// JS ↔ Swift 的桥。所有能力都收在一条 "nd" 消息通道上。
@@ -101,9 +102,24 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
             onToggle?()
         case "setTheme":
             onTheme?(body["mode"] as? String ?? "system")
+        case "autostartStatus":
+            emit(.autostart(on: Self.isAutostartOn(), error: nil))
+        case "setAutostart":
+            let on = body["on"] as? Bool ?? false
+            do {
+                if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                let now = Self.isAutostartOn()
+                emit(.autostart(on: now, error: now == on ? nil : "设置失败，请在系统设置里开启"))
+            } catch {
+                emit(.autostart(on: Self.isAutostartOn(), error: "设置失败，请在系统设置里开启"))
+            }
         default:
             break
         }
+    }
+
+    static func isAutostartOn() -> Bool {
+        SMAppService.mainApp.status == .enabled
     }
 
     /// 外链用系统浏览器打开，不在面板里跳走。
@@ -124,6 +140,7 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case error(String)
         case key(saved: Bool)
         case ocr(String)
+        case autostart(on: Bool, error: String?)
 
         var json: String? {
             let dict: [String: Any]
@@ -132,6 +149,8 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKUIDelegate {
             case .done: dict = ["e": "done"]
             case .error(let m): dict = ["e": "error", "m": m]
             case .key(let saved): dict = ["e": "key", "saved": saved]
+            case .autostart(let on, let error):
+                dict = ["e": "autostart", "on": on, "error": error ?? ""]
             case .ocr(let text): dict = ["e": "ocr", "t": text]
             }
             guard let data = try? JSONSerialization.data(withJSONObject: dict) else { return nil }

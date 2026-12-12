@@ -147,7 +147,7 @@ function selectPane(name) {
   // 切到文字识别页时，隐藏期间量不到尺寸，补一次铺图
   if (name === 'ocr') ocrRefit();
   if (changed && (name === 'ocr' || prev === ocrPane)) syncOcrScan();
-  if (name === 'settings') send('keyStatus');
+  if (name === 'settings') { send('keyStatus'); send('autostartStatus'); }
 }
 
 function focusCurrent() {
@@ -202,6 +202,20 @@ themeSeg.addEventListener('click', (e) => {
   if (b) applyTheme(b.dataset.theme);
 });
 applyTheme(localStorage.getItem(THEME_KEY), false);
+
+// 开机自启：登录项状态由原生回推，这里只按回推结果勾选；用户点了才发 setAutostart
+const autostartEl = $('#autostart');
+const autostartHint = $('#autostart-hint');
+function applyAutostart(on, err) {
+  autostartEl.checked = !!on;
+  autostartHint.textContent = err ? err : '以上几项都是即改即生效，不需要保存';
+  autostartHint.classList.toggle('warn', !!err);
+}
+autostartEl.addEventListener('change', () => {
+  autostartHint.textContent = '正在设置…';
+  autostartHint.classList.remove('warn');
+  if (!send('setAutostart', { on: autostartEl.checked })) applyAutostart(!autostartEl.checked, '设置失败，请在系统设置里开启');
+});
 
 const trIn = $('#tr-in');
 const trOut = $('#tr-out');
@@ -1648,6 +1662,8 @@ window.nd = {
       trOut.append(span);
     } else if (ev.e === 'ocr') {
       finishOcr(ev.t || '');
+    } else if (ev.e === 'autostart') {
+      applyAutostart(ev.on, ev.error || '');
     } else if (ev.e === 'key') {
       trState.textContent = ev.saved ? 'key 已设置' : 'key 未设置';
       trState.classList.toggle('warn', !ev.saved);
